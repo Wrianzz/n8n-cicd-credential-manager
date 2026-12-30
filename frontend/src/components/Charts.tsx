@@ -4,9 +4,9 @@ import { countByStatus, STATUS_LABEL, STATUS_ORDER } from '../lib/overview'
 import type { CredentialCount, WorkflowStatus, WorkflowSummary } from '../types'
 
 const STROKE: Record<WorkflowStatus, string> = { broken: 'stroke-bad', incomplete: 'stroke-warn', complete: 'stroke-ok', unneeded: 'stroke-edge' }
-const FILL: Record<WorkflowStatus, string> = { broken: 'bg-bad', incomplete: 'bg-warn', complete: 'bg-ok', unneeded: 'bg-edge' }
+export const FILL: Record<WorkflowStatus, string> = { broken: 'bg-bad', incomplete: 'bg-warn', complete: 'bg-ok', unneeded: 'bg-edge' }
 /** Dari bawah ke atas batang. */
-const STACK_ORDER: WorkflowStatus[] = ['complete', 'incomplete', 'broken', 'unneeded']
+export const STACK_ORDER: WorkflowStatus[] = ['complete', 'incomplete', 'broken', 'unneeded']
 
 const percent = (part: number, total: number) => (total === 0 ? 0 : Math.round((part / total) * 100))
 
@@ -83,7 +83,7 @@ export function TeamBars({ teams, limit }: { teams: Array<{ team: string; items:
           {STACK_ORDER.map((status) => <li key={status} className="flex items-center gap-1.5"><span aria-hidden className={`h-2.5 w-2.5 rounded-sm ${FILL[status]}`} />{STATUS_LABEL[status]}</li>)}
         </ul>
       </div>
-      <div className="mt-6 flex min-h-64 flex-1 gap-3">
+      <div className="mt-6 flex min-h-64 flex-1 gap-3 2xl:min-h-80">
         <div aria-hidden className="relative mb-16 w-6 shrink-0 text-right text-xs tabular-nums text-muted">
           {ticks.map((tick) => <span key={tick} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(tick / top) * 100}%` }}>{tick}</span>)}
         </div>

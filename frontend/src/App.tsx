@@ -7,27 +7,50 @@ import { MappingEditor } from './components/MappingEditor'
 import { ErrorBox, Loading } from './components/Page'
 import { Shell } from './components/Shell'
 import { WorkflowsPage } from './components/WorkflowsPage'
+import { ConfirmProvider, useConfirm, type ConfirmOptions } from './lib/confirm'
 import { NavigationContext } from './lib/navigation'
 
 type CurrentUser = { id: string; email: string; name: string }
 
+const LEAVE_EDITOR: ConfirmOptions = {
+  title: 'Tinggalkan halaman ini?',
+  body: <p>Perubahan mapping belum di-commit dan akan hilang.</p>,
+  confirmLabel: 'Tinggalkan',
+  cancelLabel: 'Tetap di sini'
+}
+const LEAVE_ASSIGN: ConfirmOptions = {
+  title: 'Pemasangan masih berjalan',
+  body: <p>Kalau pindah halaman, workflow yang belum diproses tidak akan dipasangi.</p>,
+  confirmLabel: 'Pindah halaman',
+  cancelLabel: 'Tetap di sini'
+}
+
 const locationPath = () => window.location.pathname + window.location.search
 
 export default function App() {
+  return <ConfirmProvider><ControlPanel /></ConfirmProvider>
+}
+
+function ControlPanel() {
+  const confirm = useConfirm()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [path, setPath] = useState(() => (locationPath() === '/' ? '/dashboard' : locationPath()))
-  /** Pesan konfirmasi sebelum pindah halaman; null kalau aman ditinggal. */
-  const leaveWarning = useRef<string | null>(null)
+  /** Konfirmasi sebelum pindah halaman; null kalau aman ditinggal. */
+  const leaveWarning = useRef<ConfirmOptions | null>(null)
   const currentPath = useRef(path)
   currentPath.current = path
   /** Daftar workflow terakhir beserta filternya, untuk tombol kembali di editor. */
   const lastListPath = useRef('/workflows')
   if (path.startsWith('/workflows')) lastListPath.current = path
 
-  const confirmLeave = () => !leaveWarning.current || window.confirm(leaveWarning.current)
-  function navigate(next: string) {
-    if (!confirmLeave()) return
+  async function confirmLeave() {
+    if (leaveWarning.current && !(await confirm(leaveWarning.current))) return false
+    leaveWarning.current = null
+    return true
+  }
+  async function navigate(next: string) {
+    if (!(await confirmLeave())) return
     window.history.pushState({}, '', next)
     setPath(next)
     window.scrollTo({ top: 0 })
@@ -39,9 +62,11 @@ export default function App() {
   }
 
   useEffect(() => {
-    const handler = () => {
-      if (confirmLeave()) setPath(locationPath())
-      else window.history.pushState({}, '', currentPath.current)
+    const handler = async () => {
+      if (!leaveWarning.current) { setPath(locationPath()); return }
+      // Browser sudah telanjur pindah URL. Kembalikan dulu, lalu mundur lagi kalau user setuju.
+      window.history.pushState({}, '', currentPath.current)
+      if (await confirmLeave()) window.history.back()
     }
     window.addEventListener('popstate', handler)
     return () => window.removeEventListener('popstate', handler)
@@ -67,13 +92,13 @@ export default function App() {
           key={editorWorkflowId}
           workflowId={editorWorkflowId}
           onBack={() => navigate(lastListPath.current)}
-          onDirtyChange={(dirty) => { leaveWarning.current = dirty ? 'Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?' : null }}
+          onDirtyChange={(dirty) => { leaveWarning.current = dirty ? LEAVE_EDITOR : null }}
         />
       )
     }
     if (route === '/workflows' || route === '/mappings') return <WorkflowsPage path={path} />
     if (route === '/assign') {
-      return <AssignPage onBusyChange={(busy) => { leaveWarning.current = busy ? 'Pemasangan masih berjalan. Kalau pindah halaman, workflow yang belum diproses tidak akan dipasangi. Tetap pindah?' : null }} />
+      return <AssignPage onBusyChange={(busy) => { leaveWarning.current = busy ? LEAVE_ASSIGN : null }} />
     }
     if (route === '/history') return <HistoryPage key={path} path={path} />
     return <DashboardPage />

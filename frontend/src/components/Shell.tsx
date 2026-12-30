@@ -53,7 +53,7 @@ export function Shell({ route, user, children }: Props) {
           <button onClick={() => api.logout()} aria-label="Keluar" title="Keluar" className="rounded p-2 text-muted hover:bg-raised hover:text-ink"><LogOut className="h-5 w-5" /></button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-10 md:pt-8"><div className="mx-auto max-w-6xl">{children}</div></main>
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-6 md:px-[5%] md:pb-10 md:pt-8">{children}</main>
     </div>
   )
 }

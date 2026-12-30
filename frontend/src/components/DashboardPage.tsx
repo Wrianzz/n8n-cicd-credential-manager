@@ -138,7 +138,7 @@ export function DashboardPage() {
       </div>
       <PatchPanel teams={teams} counts={counts} />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-2 2xl:grid-cols-3">
         <section>
           <h2 className="text-xl">Perlu ditangani</h2>
           {needsWork.length === 0 && <p className="mt-2 text-muted">Tidak ada. Semua node yang butuh credential sudah terisi.</p>}
@@ -158,7 +158,7 @@ export function DashboardPage() {
           {needsWork.length > NEEDS_WORK && <p className="mt-3"><Link to="/workflows?status=attention" className="link">Lihat semua {needsWork.length}</Link></p>}
         </section>
 
-        <div className="space-y-8">
+        <div className="flex flex-col gap-8 2xl:contents">
           <CredentialBars credentials={data.topCredentials} />
           <section>
             <h2 className="text-xl">Perubahan terakhir</h2>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { useConfirm } from '../lib/confirm'
 import type { AssignableNode, AssignableResponse, AssignableWorkflow, N8nCredentialOption } from '../types'
 import { CredentialPicker } from './CredentialPicker'
 import { Empty, ErrorBox, Loading, PageHeader } from './Page'
@@ -27,6 +28,7 @@ function countBy(values: Array<string | null>) {
 }
 
 export function AssignPage({ onBusyChange }: Props) {
+  const confirm = useConfirm()
   const [data, setData] = useState<AssignableResponse | null>(null)
   const [error, setError] = useState('')
   const [credentialId, setCredentialId] = useState('')
@@ -139,13 +141,18 @@ export function AssignPage({ onBusyChange }: Props) {
   async function run() {
     if (!credential || chosen.length === 0) return
     const replacing = chosen.filter(({ node }) => !needsCredential(node)).length
-    const lines = [
-      `Pasang “${credential.name}” di ${chosen.length} node pada ${chosenWorkflows} workflow?`,
-      ...(replacing > 0 ? [`${replacing} node sekarang memakai credential lain yang masih aktif dan akan diganti.`] : []),
-      ...(hiddenChosen > 0 ? [`${hiddenChosen} node terpilih sedang tidak tampil karena filter.`] : []),
-      'Tiap workflow langsung di-commit dan di-push.'
-    ]
-    if (!window.confirm(lines.join('\n\n'))) return
+    const confirmed = await confirm({
+      title: `Pasang “${credential.name}” di ${chosen.length} node?`,
+      body: (
+        <>
+          <p>Mencakup {chosenWorkflows} workflow. Tiap workflow langsung di-commit dan di-push.</p>
+          {replacing > 0 && <p className="notice-warn text-ink">{replacing} node sekarang memakai credential lain yang masih aktif, dan akan diganti.</p>}
+          {hiddenChosen > 0 && <p className="notice-info text-ink">{hiddenChosen} node terpilih sedang tidak tampil karena filter.</p>}
+        </>
+      ),
+      confirmLabel: 'Pasang dan push'
+    })
+    if (!confirmed) return
 
     const queue = matching
       .map(({ workflow }) => ({ workflow, items: chosen.filter((item) => item.workflow.workflowId === workflow.workflowId) }))

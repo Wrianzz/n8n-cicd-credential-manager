@@ -65,7 +65,7 @@ export function MappingTable({ rows, notes, disabled, onSelect }: Props) {
   return (
     <ul className="space-y-4 px-5 py-5 md:space-y-2.5">
       {rows.map((row) => (
-        <li key={row.nodeName} className="grid md:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]">
+        <li key={row.nodeName} className="grid md:grid-cols-[minmax(0,1fr)_minmax(6.5rem,0.35fr)_minmax(0,1fr)]">
           <div className={`flex min-h-14 flex-col justify-center self-start rounded border px-4 py-2 ${row.status === 'orphan' ? 'border-dashed border-bad' : 'border-line bg-raised'}`}>
             <p className="break-words font-semibold">{row.nodeName}</p>
             <p className="break-words text-xs text-muted">{[row.credentialType, row.sourceName && `asalnya ${row.sourceName}`].filter(Boolean).join(', ')}</p>

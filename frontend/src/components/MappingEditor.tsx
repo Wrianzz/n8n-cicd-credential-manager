@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { buildRows, cleanEntries, describeChanges, setCredential, type NodeRow } from '../lib/mapping'
 import type { CredentialEntry, CredentialSuggestion, MapItem, ValidationIssue, ValidationResponse, WorkflowMapResponse } from '../types'
+import { useConfirm } from '../lib/confirm'
 import { Link } from '../lib/navigation'
 import { MappingTable } from './MappingTable'
 import { ErrorBox, Loading, PageHeader } from './Page'
@@ -31,6 +32,7 @@ function IssueList({ issues }: { issues: ValidationIssue[] }) {
 
 export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
   const branchName = `workflow/${workflowId}`
+  const confirm = useConfirm()
 
   const [data, setData] = useState<WorkflowMapResponse | null>(null)
   const [maps, setMaps] = useState<MapItem[]>([])
@@ -174,14 +176,14 @@ export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
     }
   }
 
-  function reload() {
-    if (dirty && !window.confirm('Perubahan yang belum di-commit akan hilang. Tetap muat ulang?')) return
+  async function reload() {
+    if (dirty && !(await confirm({ title: 'Muat ulang dari repo?', body: <p>{changeCount} perubahan yang belum di-commit akan hilang.</p>, confirmLabel: 'Muat ulang' }))) return
     setFeedback(null)
     load()
   }
 
-  function discard() {
-    if (!data || !window.confirm(`Batalkan ${changeCount} perubahan?`)) return
+  async function discard() {
+    if (!data || !(await confirm({ title: `Buang ${changeCount} perubahan?`, body: <p>Mapping kembali seperti yang tersimpan di repo.</p>, confirmLabel: 'Buang perubahan', cancelLabel: 'Kembali' }))) return
     setMaps(structuredClone(data.maps))
     setNotes({})
     setFeedback(null)
