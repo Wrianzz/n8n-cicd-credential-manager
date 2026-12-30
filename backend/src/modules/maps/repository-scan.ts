@@ -11,7 +11,7 @@ function parseJsonOrNull(content: string | null): unknown {
   try { return JSON.parse(content) } catch { return null }
 }
 
-/** Membaca workflow dan mapping untuk pasangan (branch, workflow). Yang tanpa mapping dilewati. */
+/** Membaca workflow dan mapping untuk pasangan (branch, workflow). Workflow tanpa file mapping dianggap berisi mapping kosong. */
 async function readMaps(targets: Array<{ branchName: string; workflowId: string }>) {
   const files = await gitService.readFilesFromBranches(targets.flatMap(({ branchName, workflowId }) => [
     { branchName, filePath: gitService.workflowJsonPath(workflowId) },
@@ -20,14 +20,16 @@ async function readMaps(targets: Array<{ branchName: string; workflowId: string 
 
   return targets.map(({ branchName, workflowId }, index) => {
     const workflow = parseJsonOrNull(files[index * 2]) as N8nWorkflow | null
-    const map = parseJsonOrNull(files[index * 2 + 1]) as CredentialMap | null
+    const mapContent = files[index * 2 + 1]
+    const map = (mapContent === null ? { entries: [] } : parseJsonOrNull(mapContent)) as CredentialMap | null
     const workflowName = gitService.extractWorkflowName(workflow)
+    // File mapping yang ada tapi rusak dilewati, supaya tidak tertimpa seolah-olah kosong.
     const scanned: ScannedMap | null = workflow && Array.isArray(map?.entries) ? { workflowId, workflowName, workflow, map } : null
     return { branchName, workflowId, workflowName, workflow, scanned }
   })
 }
 
-/** Semua mapping yang sudah di-commit, termasuk mapping sub-workflow yang disimpan di branch pemanggilnya. */
+/** Semua workflow dan mapping-nya, termasuk sub-workflow yang disimpan di branch pemanggilnya. */
 export async function scanRepository(onlyWorkflowId?: string): Promise<ScannedBranch[]> {
   const workflowIds = onlyWorkflowId ? [onlyWorkflowId] : await gitService.listWorkflowIds()
   const mains = await readMaps(workflowIds.map((workflowId) => ({ branchName: `workflow/${workflowId}`, workflowId })))

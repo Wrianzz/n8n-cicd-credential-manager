@@ -33,7 +33,7 @@ function HistoryItem({ log, navigate }: { log: AuditLog; navigate: Props['naviga
             {log.workflowName ?? log.workflowId}
           </button>
           {log.commitSha && <span className="font-mono text-xs text-slate-500">{log.commitSha}</span>}
-          {log.metadata?.source === 'bulk_replace' && <span className="cm-badge bg-slate-100 text-slate-600">Ganti massal</span>}
+          {log.metadata?.source && <span className="cm-badge bg-slate-100 text-slate-600">{log.metadata.source === 'bulk_assign' ? 'Pasang massal' : 'Ganti massal'}</span>}
           {log.action === 'MAP_CONFLICT' && <span className="cm-badge bg-amber-50 text-amber-800">Ditolak</span>}
         </div>
         {log.action === 'MAP_CONFLICT' ? (

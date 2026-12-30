@@ -116,28 +116,38 @@ export type AuditLog = {
   createdAt: string
 }
 
-export type CredentialUsage = {
-  credentialId: string
-  credentialName: string
+export type AssignableNode = {
+  mapWorkflowId: string
+  subworkflowName: string | null
+  nodeName: string
   credentialType: string
-  existsInN8n: boolean | null
-  workflows: Array<{
-    workflowId: string
-    workflowName: string | null
-    nodes: Array<{ nodeName: string; subworkflowName: string | null }>
-  }>
+  sourceName: string | null
+  currentId: string | null
+  currentName: string | null
 }
 
-export type CredentialUsageResponse = {
-  usages: CredentialUsage[]
+export type AssignableWorkflow = {
+  workflowId: string
+  workflowName: string | null
+  team: string | null
+  nodes: AssignableNode[]
+}
+
+export type AssignableResponse = {
+  workflows: AssignableWorkflow[]
   credentials: N8nCredentialOption[]
   credentialsAvailable: boolean
 }
 
-export type ReplaceResult = {
+export type AssignPayload = {
+  workflowId: string
+  credentialId: string
+  nodes: Array<{ mapWorkflowId: string; nodeName: string; expectedCredentialId: string | null }>
+}
+
+export type AssignResult = {
   status: 'committed' | 'no_changes'
   workflowId: string
   commitSha?: string
-  message?: string
-  remainingErrors?: string[]
+  remainingErrors: string[]
 }

@@ -1,11 +1,11 @@
-import { Boxes, GitBranch, History, LayoutDashboard, Replace } from 'lucide-react'
+import { Boxes, GitBranch, History, KeyRound, LayoutDashboard } from 'lucide-react'
 
 type Props = { path: string; onNavigate: (path: string) => void }
 const items = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Workflows', path: '/workflows', icon: GitBranch },
   { label: 'Mappings', path: '/mappings', icon: Boxes },
-  { label: 'Ganti massal', path: '/replace', icon: Replace },
+  { label: 'Pasang massal', path: '/assign', icon: KeyRound },
   { label: 'Riwayat', path: '/history', icon: History }
 ]
 

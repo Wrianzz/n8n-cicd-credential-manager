@@ -3,10 +3,10 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, GitBranch, RefreshCcw
 import type { BranchInfo } from './types'
 import { api } from './api/client'
 import { Header } from './components/Header'
+import { AssignPage } from './components/AssignPage'
 import { HistoryPage } from './components/HistoryPage'
 import { MappingEditor } from './components/MappingEditor'
 import { Empty, ErrorBox, Loading, PageHeader } from './components/Page'
-import { ReplacePage } from './components/ReplacePage'
 import { Sidebar } from './components/Sidebar'
 
 type CurrentUser = { id: string; email: string; name: string }
@@ -150,5 +150,5 @@ export default function App() {
   const route = path.split('?')[0]
   // Workflow yang diedit selalu diambil dari URL, supaya tombol Back/Forward tidak menyisakan workflow lama.
   const editorWorkflowId = route.startsWith('/mappings/') ? decodeURIComponent(route.split('/')[2] ?? '') : ''
-  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-4 py-5 md:px-5 md:py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} onHistory={() => navigate(`/history?workflowId=${editorWorkflowId}`)} onDirtyChange={(dirty) => { leaveWarning.current = dirty ? 'Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?' : null }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : route === '/replace' ? <ReplacePage onBusyChange={(busy) => { leaveWarning.current = busy ? 'Penggantian masih berjalan. Kalau pindah halaman, workflow yang belum diproses tidak akan diganti. Tetap pindah?' : null }} /> : route === '/history' ? <HistoryPage key={path} path={path} navigate={navigate} /> : <DashboardPage />}</main></div></div>
+  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-4 py-5 md:px-5 md:py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} onHistory={() => navigate(`/history?workflowId=${editorWorkflowId}`)} onDirtyChange={(dirty) => { leaveWarning.current = dirty ? 'Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?' : null }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : route === '/assign' ? <AssignPage onBusyChange={(busy) => { leaveWarning.current = busy ? 'Pemasangan masih berjalan. Kalau pindah halaman, workflow yang belum diproses tidak akan dipasangi. Tetap pindah?' : null }} /> : route === '/history' ? <HistoryPage key={path} path={path} navigate={navigate} /> : <DashboardPage />}</main></div></div>
 }
