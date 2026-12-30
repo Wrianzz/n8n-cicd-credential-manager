@@ -55,7 +55,8 @@ export type WorkflowMapResponse = {
     workflowId: string
     workflowName: string
     path: string
-    available: boolean
+    /** own_branch: mapping-nya diedit di halaman sub-workflow itu sendiri. */
+    location: 'this_branch' | 'own_branch' | 'missing'
   }>
   maps: MapItem[]
   credentials: N8nCredentialOption[]

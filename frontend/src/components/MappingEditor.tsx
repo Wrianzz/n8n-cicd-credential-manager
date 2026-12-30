@@ -1,4 +1,4 @@
-import { ArrowLeft, GitCommit, RefreshCcw } from 'lucide-react'
+import { ArrowLeft, ExternalLink, GitCommit, RefreshCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { CredentialEntry, MapItem, MapMutationPayload, ValidationIssue, ValidationResponse, WorkflowMapResponse } from '../types'
@@ -109,7 +109,8 @@ export function MappingEditor({ workflowId, onBack }: Props) {
 
   const errors = issues.filter((issue) => issue.severity === 'error')
   const warnings = issues.filter((issue) => issue.severity === 'warning')
-  const unavailableSubworkflows = data?.selectedSubworkflows.filter((item) => !item.available) ?? []
+  const missingSubworkflows = data?.selectedSubworkflows.filter((item) => item.location === 'missing') ?? []
+  const linkedSubworkflows = data?.selectedSubworkflows.filter((item) => item.location === 'own_branch') ?? []
 
   function mapTitle(map: MapItem) {
     if (map.type === 'main') return data?.workflow.workflowName ?? map.workflowId
@@ -157,9 +158,9 @@ export function MappingEditor({ workflowId, onBack }: Props) {
             Daftar credential dari n8n gagal dimuat, jadi pilihan credential kosong. Cek koneksi dan API key n8n di backend.
           </div>
         )}
-        {unavailableSubworkflows.length > 0 && (
+        {missingSubworkflows.length > 0 && (
           <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            Sub-workflow ini dipanggil, tapi file-nya tidak ada di branch: {unavailableSubworkflows.map((item) => item.workflowId).join(', ')}
+            Sub-workflow ini dipanggil, tapi tidak ditemukan di repo: {missingSubworkflows.map((item) => item.workflowId).join(', ')}
           </div>
         )}
       </section>
@@ -182,6 +183,27 @@ export function MappingEditor({ workflowId, onBack }: Props) {
           />
         </section>
       ))}
+
+      {linkedSubworkflows.length > 0 && (
+        <section className="cm-card p-5">
+          <h3 className="text-base font-semibold text-slate-950">Sub-workflow yang dipanggil</h3>
+          <p className="text-sm text-slate-500">Mapping-nya diatur di halaman masing-masing.</p>
+          <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+            {linkedSubworkflows.map((item) => (
+              <li key={item.workflowId}>
+                {/* Tab baru, supaya perubahan yang belum di-commit di halaman ini tidak hilang. */}
+                <a href={`/mappings/${item.workflowId}`} target="_blank" rel="noopener" className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-slate-900">{item.workflowName}</span>
+                    <span className="block font-mono text-xs text-slate-500">{item.workflowId}</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-label="Buka di tab baru" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {maps.length > 0 && <DiffViewer before={before} after={after} />}
 

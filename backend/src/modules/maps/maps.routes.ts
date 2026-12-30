@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { assertValidBranchName, assertValidWorkflowId } from '../../config.js'
+import { allowedBranchRegex, assertValidBranchName, assertValidWorkflowId } from '../../config.js'
 import type { CredentialMap, N8nWorkflow, WorkflowMapInput } from '../../types.js'
 import { AppError } from '../../utils/app-error.js'
 import { booleanFromString } from '../../utils/env.js'
@@ -45,6 +45,13 @@ async function loadMap(branchName: string, workflowId: string): Promise<Credenti
   const mapPath = gitService.credentialMapPath(workflowId)
   const existing = await gitService.readJsonFromBranch<CredentialMap>(branchName, mapPath)
   return existing ?? { entries: [] }
+}
+
+/** Tiap workflow biasanya punya branch sendiri, jadi sub-workflow bisa ada di sana, bukan di branch pemanggilnya. */
+async function loadWorkflowFromOwnBranch(workflowId: string): Promise<N8nWorkflow | null> {
+  const branchName = `workflow/${workflowId}`
+  if (!allowedBranchRegex.test(branchName)) return null
+  return gitService.readJsonFromBranch<N8nWorkflow>(branchName, gitService.workflowJsonPath(workflowId))
 }
 
 async function validateMutationPayload(payload: DraftPayload) {
@@ -126,16 +133,17 @@ export async function registerMapRoutes(app: FastifyInstance) {
     const selectedSubworkflows = []
     for (const subId of selectedSubworkflowIds) {
       const subWorkflow = await gitService.readJsonFromBranch<N8nWorkflow>(branchName, gitService.workflowJsonPath(subId))
-      const subMap = await loadMap(branchName, subId)
+      const ownBranchWorkflow = subWorkflow ? null : await loadWorkflowFromOwnBranch(subId)
       selectedSubworkflows.push({
         workflowId: subId,
-        workflowName: gitService.extractWorkflowName(subWorkflow) ?? subId,
+        workflowName: gitService.extractWorkflowName(subWorkflow ?? ownBranchWorkflow) ?? subId,
         path: gitService.workflowJsonPath(subId),
-        available: subWorkflow !== null
+        location: subWorkflow ? 'this_branch' : ownBranchWorkflow ? 'own_branch' : 'missing'
       })
-      // Tanpa file workflow di branch ini, mapping-nya tidak bisa divalidasi atau di-commit.
+      // Hanya sub-workflow yang file-nya ada di branch ini yang bisa divalidasi dan di-commit dari sini.
       if (!subWorkflow) continue
 
+      const subMap = await loadMap(branchName, subId)
       maps.push({
         workflowId: subId,
         type: 'subworkflow',
