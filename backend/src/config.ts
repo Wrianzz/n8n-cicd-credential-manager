@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { z } from 'zod'
+import { booleanFromString } from './utils/env.js'
 
 const EnvSchema = z.object({
   PORT: z.coerce.number().default(8080),
@@ -15,7 +16,7 @@ const EnvSchema = z.object({
 
   N8N_API_BASE_URL: z.string().optional(),
   N8N_API_KEY: z.string().optional(),
-  N8N_ALLOW_SELF_SIGNED_TLS: z.coerce.boolean().default(false),
+  N8N_ALLOW_SELF_SIGNED_TLS: booleanFromString(false),
 
   AUTH_MODE: z.enum(['dev', 'keycloak']).default('dev'),
   DEV_USER_EMAIL: z.string().email().default('operator@example.com'),
@@ -31,7 +32,7 @@ const EnvSchema = z.object({
 
   SESSION_COOKIE_NAME: z.string().default('ccp_session'),
   SESSION_COOKIE_SECRET: z.string().min(32).optional(),
-  SESSION_COOKIE_SECURE: z.coerce.boolean().default(false),
+  SESSION_COOKIE_SECURE: booleanFromString(false),
   SESSION_TTL_SECONDS: z.coerce.number().default(60 * 60 * 8)
 })
 

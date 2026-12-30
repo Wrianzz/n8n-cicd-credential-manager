@@ -141,15 +141,14 @@ export default function App() {
   const [sessionLoading, setSessionLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [path, setPath] = useState(() => { const current = window.location.pathname + window.location.search; return current === '/' ? '/dashboard' : current })
-  const [selectedBranch, setSelectedBranch] = useState<BranchInfo | null>(null)
   const navigate = (next: string) => { window.history.pushState({}, '', next); setPath(next) }
   useEffect(() => { const handler = () => setPath(window.location.pathname + window.location.search); window.addEventListener('popstate', handler); return () => window.removeEventListener('popstate', handler) }, [])
   useEffect(() => { api.me().then((res) => { if (!res.authenticated || !res.user) { api.login(); return }; setUser(res.user) }).catch((err) => setError(err?.message ?? 'Gagal memuat session login.')).finally(() => setSessionLoading(false)) }, [])
-  useEffect(() => { if (path.startsWith('/mappings/') && !selectedBranch) { const id = decodeURIComponent(path.split('/')[2]?.split('?')[0] || ''); api.mappings(id, 1, 1, 'all').then((res) => { const found = res.data.find((item: any) => item.workflowId === id); if (found) setSelectedBranch(found) }).catch(() => {}) } }, [path, selectedBranch])
   if (sessionLoading) return <Loading />
   if (error) return <div className="flex min-h-screen items-center justify-center"><ErrorBox message={error} onRetry={() => api.login()} /></div>
   if (!user) return <Loading />
   const route = path.split('?')[0]
-  const detail = route.startsWith('/mappings/') && selectedBranch
-  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)]"><Sidebar path={route} onNavigate={(next) => { setSelectedBranch(null); navigate(next) }} /><main className="min-w-0 flex-1 px-5 py-7 lg:px-8">{detail ? <MappingEditor branch={selectedBranch} onBack={() => { setSelectedBranch(null); navigate('/mappings') }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : <DashboardPage />}</main></div></div>
+  // Workflow yang diedit selalu diambil dari URL, supaya tombol Back/Forward tidak menyisakan workflow lama.
+  const editorWorkflowId = route.startsWith('/mappings/') ? decodeURIComponent(route.split('/')[2] ?? '') : ''
+  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)]"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-5 py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : <DashboardPage />}</main></div></div>
 }

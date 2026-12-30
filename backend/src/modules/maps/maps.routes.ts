@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { assertValidBranchName, assertValidWorkflowId } from '../../config.js'
 import type { CredentialMap, N8nWorkflow, WorkflowMapInput } from '../../types.js'
 import { AppError } from '../../utils/app-error.js'
+import { booleanFromString } from '../../utils/env.js'
 import { normalizeMap, sha256Json, stringifyMap } from '../../utils/json.js'
 import { requireRole } from '../../plugins/auth.js'
 import { auditService } from '../audit/audit.service.js'
@@ -51,18 +52,16 @@ async function validateMutationPayload(payload: DraftPayload) {
   assertValidWorkflowId(payload.workflowId)
 
   const mainWorkflow = await loadWorkflow(payload.branchName, payload.workflowId)
-  const detectedSubflows = extractSelectedSubworkflowIds(mainWorkflow)
-  const selectedSubworkflowIds = payload.selectedSubworkflowIds.length > 0
-    ? payload.selectedSubworkflowIds
-    : detectedSubflows
 
   const scopeError = assertMapScope({
     mainWorkflowId: payload.workflowId,
-    selectedSubworkflowIds,
+    // Scope selalu dihitung dari isi workflow, bukan dari daftar yang dikirim client.
+    selectedSubworkflowIds: extractSelectedSubworkflowIds(mainWorkflow),
     maps: payload.maps
   })
   if (scopeError) return scopeError
 
+  const credentials = await credentialsService.list()
   const responses = []
   for (const mapInput of payload.maps) {
     const workflow = mapInput.workflowId === payload.workflowId
@@ -72,7 +71,8 @@ async function validateMutationPayload(payload: DraftPayload) {
     responses.push(validateCredentialMap({
       workflowId: mapInput.workflowId,
       workflow,
-      map: { entries: mapInput.entries }
+      map: { entries: mapInput.entries },
+      credentials
     }))
   }
 
@@ -97,7 +97,7 @@ export async function registerMapRoutes(app: FastifyInstance) {
     const params = z.object({ workflowId: z.string() }).parse(req.params)
     const query = z.object({
       branch: z.string().optional(),
-      includeSubflows: z.coerce.boolean().default(true)
+      includeSubflows: booleanFromString(true)
     }).parse(req.query)
 
     const workflowId = params.workflowId
@@ -107,7 +107,9 @@ export async function registerMapRoutes(app: FastifyInstance) {
 
     const headSha = await gitService.getRemoteHeadSha(branchName)
     const workflow = await loadWorkflow(branchName, workflowId)
-    const selectedSubworkflowIds = query.includeSubflows ? extractSelectedSubworkflowIds(workflow) : []
+    const selectedSubworkflowIds = query.includeSubflows
+      ? extractSelectedSubworkflowIds(workflow).filter((id) => id !== workflowId)
+      : []
     const credentials = await credentialsService.list()
 
     const maps = []
@@ -127,9 +129,13 @@ export async function registerMapRoutes(app: FastifyInstance) {
       const subMap = await loadMap(branchName, subId)
       selectedSubworkflows.push({
         workflowId: subId,
-        workflowName: subWorkflow?.name ?? subId,
-        path: gitService.workflowJsonPath(subId)
+        workflowName: gitService.extractWorkflowName(subWorkflow) ?? subId,
+        path: gitService.workflowJsonPath(subId),
+        available: subWorkflow !== null
       })
+      // Tanpa file workflow di branch ini, mapping-nya tidak bisa divalidasi atau di-commit.
+      if (!subWorkflow) continue
+
       maps.push({
         workflowId: subId,
         type: 'subworkflow',
@@ -152,12 +158,13 @@ export async function registerMapRoutes(app: FastifyInstance) {
       branch: { branchName, headSha: headSha.slice(0, 12) },
       workflow: {
         workflowId,
-        workflowName: workflow.name ?? workflowId,
+        workflowName: gitService.extractWorkflowName(workflow) ?? workflowId,
         path: gitService.workflowJsonPath(workflowId)
       },
       selectedSubworkflows,
       maps,
-      credentials
+      credentials: credentials ?? [],
+      credentialsAvailable: credentials !== null
     }
   })
 
