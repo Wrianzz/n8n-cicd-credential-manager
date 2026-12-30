@@ -100,8 +100,10 @@ export class GitService {
   async getRemoteHeadSha(branchName: string): Promise<string> {
     assertValidBranchName(branchName)
     await this.fetch()
-    const { stdout } = await this.git(['rev-parse', `${this.remote}/${branchName}`])
-    return stdout.trim()
+    const { stdout } = await this.git(['rev-parse', '--verify', '--quiet', `${this.remote}/${branchName}`], { allowFailure: true })
+    const headSha = stdout.trim()
+    if (!headSha) throw new AppError(404, 'BRANCH_NOT_FOUND', `Branch ${branchName} tidak ditemukan di remote.`, { branchName })
+    return headSha
   }
 
   async readFileFromBranch(branchName: string, filePath: string): Promise<string | null> {

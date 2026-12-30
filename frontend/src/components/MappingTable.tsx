@@ -76,6 +76,10 @@ export function MappingTable({ entries, onChange, nodeOptions = [], credentials 
                   (option) => option.nodeName === entry.nodeName || !selectedByOtherRows.has(option.nodeName)
                 )
 
+                // Nilai lama yang sudah tidak valid tetap ditampilkan, supaya ketahuan apa yang harus diganti.
+                const nodeMissing = Boolean(entry.nodeName) && !nodeTypeByName.has(entry.nodeName)
+                const credentialMissing = Boolean(entry.credentialId) && !filteredCredentials.some((item) => item.id === entry.credentialId)
+
                 return (
                   <tr key={index}>
                     <td className="px-4 py-3">
@@ -85,6 +89,7 @@ export function MappingTable({ entries, onChange, nodeOptions = [], credentials 
                         onChange={(event) => updateNode(index, event.target.value)}
                       >
                         <option value="">Pilih node...</option>
+                        {nodeMissing && <option value={entry.nodeName}>{entry.nodeName} (tidak ada di workflow)</option>}
                         {availableNodeOptions.map((option) => (
                           <option key={option.nodeName} value={option.nodeName}>{option.label}</option>
                         ))}
@@ -98,6 +103,7 @@ export function MappingTable({ entries, onChange, nodeOptions = [], credentials 
                         disabled={!entry.nodeName}
                       >
                         <option value="">{entry.nodeName ? 'Pilih credential...' : 'Pilih node dulu'}</option>
+                        {credentialMissing && <option value={entry.credentialId}>{entry.credentialName} (tidak ada di daftar n8n)</option>}
                         {filteredCredentials.map((cred) => (
                           <option key={cred.id} value={cred.id}>{cred.name}</option>
                         ))}

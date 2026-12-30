@@ -1,6 +1,6 @@
 import { config } from '../../config.js'
 
-type N8nCredential = {
+export type N8nCredential = {
   id: string
   name: string
   type: string
@@ -41,17 +41,18 @@ class CredentialsService {
     }
   }
 
-  async list(): Promise<N8nCredential[]> {
+  /** Mengembalikan null kalau daftar credential tidak bisa dimuat, berbeda dari [] yang berarti n8n memang kosong. */
+  async list(): Promise<N8nCredential[] | null> {
     if (!config.N8N_API_KEY) {
       console.error('[credentialsService.list] N8N_API_KEY kosong')
-      return []
+      return null
     }
 
     const base = this.getBaseUrl()
 
     if (!base) {
       console.error('[credentialsService.list] N8N_API_BASE_URL kosong')
-      return []
+      return null
     }
 
     if (config.N8N_ALLOW_SELF_SIGNED_TLS) {
@@ -89,7 +90,7 @@ class CredentialsService {
             body
           })
 
-          return []
+          return null
         }
 
         const payload = body as ListResponse
@@ -117,7 +118,7 @@ class CredentialsService {
       return credentials
     } catch (error) {
       console.error('[credentialsService.list] failed:', error)
-      return []
+      return null
     }
   }
 }

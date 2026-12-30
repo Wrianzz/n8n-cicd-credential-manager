@@ -6,6 +6,7 @@ import type {
   ValidationResponse,
   WorkflowMapInput
 } from '../../types.js'
+import type { N8nCredential } from './credentials.service.js'
 import { CredentialMapSchema } from './map.schema.js'
 
 function countBySeverity(results: ValidationIssue[]): ValidationResponse['summary'] {
@@ -98,6 +99,14 @@ function issue(input: ValidationIssue): ValidationIssue {
   return input
 }
 
+/** Credential key yang dipakai node. Lebih dari satu berarti ambigu. */
+function effectiveCredentialKeys(node: N8nNode): string[] {
+  const keys = Object.keys(node.credentials ?? {})
+  const genericAuthType = node.parameters?.genericAuthType
+  return keys.length > 1 && typeof genericAuthType === 'string' && keys.includes(genericAuthType)
+    ? [genericAuthType]
+    : keys
+}
 
 export type CredentialNodeOption = {
   nodeName: string
@@ -113,7 +122,7 @@ export function extractCredentialNodeOptions(rawWorkflow: unknown): CredentialNo
     const nodeName = normalizeName(node?.name)
     if (!nodeName) continue
 
-    const credentialTypes = Object.keys(node.credentials ?? {})
+    const credentialTypes = effectiveCredentialKeys(node)
     if (credentialTypes.length === 0) continue
 
     for (const credentialType of credentialTypes) {
@@ -132,6 +141,8 @@ export function validateCredentialMap(input: {
   workflowId: string
   workflow: N8nWorkflow | unknown
   map: CredentialMap
+  /** Credential yang ada di n8n; null kalau daftarnya tidak bisa dimuat. */
+  credentials: N8nCredential[] | null
 }): ValidationResponse {
   const results: ValidationIssue[] = []
 
@@ -190,6 +201,18 @@ export function validateCredentialMap(input: {
     nodesByName.set(normalizedNodeName, list)
   }
 
+  const credentialsById = new Map((input.credentials ?? []).map((credential) => [credential.id, credential]))
+  const mappedNodeNames = new Set<string>()
+
+  if (input.credentials === null) {
+    results.push(issue({
+      severity: 'warning',
+      code: 'CREDENTIALS_UNVERIFIED',
+      workflowId: input.workflowId,
+      message: 'Daftar credential n8n tidak bisa dimuat, jadi ID dan tipe credential belum diperiksa.'
+    }))
+  }
+
   for (const entry of schema.data.entries) {
     const nodeName = normalizeName(entry.nodeName)
     const credentialName = normalizeName(entry.credentialName)
@@ -224,6 +247,18 @@ export function validateCredentialMap(input: {
         message: `credentialId wajib diisi untuk node '${nodeName}'.`
       }))
     }
+
+    if (mappedNodeNames.has(nodeName)) {
+      results.push(issue({
+        severity: 'error',
+        code: 'DUPLICATE_NODE_MAPPING',
+        workflowId: input.workflowId,
+        nodeName,
+        message: `Node '${nodeName}' di-mapping lebih dari sekali.`
+      }))
+      continue
+    }
+    mappedNodeNames.add(nodeName)
 
     const matches = nodesByName.get(nodeName) ?? []
 
@@ -269,15 +304,8 @@ export function validateCredentialMap(input: {
     }
 
     const node = matches[0]
-    const credentialKeys = Object.keys(node.credentials ?? {})
+    const effectiveKeys = effectiveCredentialKeys(node)
 
-    const effectiveKeys = credentialKeys.length > 1 && 
-      typeof (node.parameters as any)?.genericAuthType === 'string' && 
-      credentialKeys.includes((node.parameters as any).genericAuthType)
-        ? [(node.parameters as any).genericAuthType]
-        : credentialKeys;
-      
-    // Ganti pengecekan di bawahnya menggunakan variabel baru 'effectiveKeys'
     if (effectiveKeys.length === 0) {
       results.push(issue({
         severity: 'error',
@@ -321,6 +349,57 @@ export function validateCredentialMap(input: {
         nodeType: node.type
       }
     }))
+
+    if (input.credentials === null) continue
+
+    const credential = credentialsById.get(credentialId)
+
+    if (!credential) {
+      results.push(issue({
+        severity: 'error',
+        code: 'CREDENTIAL_NOT_FOUND',
+        workflowId: input.workflowId,
+        nodeName,
+        message: `Credential '${credentialName}' (ID ${credentialId}) untuk node '${nodeName}' tidak ditemukan di n8n.`,
+        meta: { credentialId }
+      }))
+      continue
+    }
+
+    if (credential.type !== effectiveKeys[0]) {
+      results.push(issue({
+        severity: 'error',
+        code: 'CREDENTIAL_TYPE_MISMATCH',
+        workflowId: input.workflowId,
+        nodeName,
+        message: `Node '${nodeName}' butuh credential bertipe ${effectiveKeys[0]}, tapi '${credential.name}' bertipe ${credential.type}.`,
+        meta: { expectedType: effectiveKeys[0], actualType: credential.type }
+      }))
+    } else if (normalizeName(credential.name) !== credentialName) {
+      results.push(issue({
+        severity: 'warning',
+        code: 'CREDENTIAL_NAME_MISMATCH',
+        workflowId: input.workflowId,
+        nodeName,
+        message: `Nama credential untuk node '${nodeName}' tertulis '${credentialName}', padahal di n8n sekarang '${credential.name}'.`,
+        meta: { credentialId, currentName: credential.name }
+      }))
+    }
+  }
+
+  for (const node of nodes) {
+    const nodeName = normalizeName(node?.name)
+    if (!nodeName || node.disabled || mappedNodeNames.has(nodeName)) continue
+    if (effectiveCredentialKeys(node).length === 0) continue
+
+    results.push(issue({
+      severity: 'warning',
+      code: 'NODE_NOT_MAPPED',
+      workflowId: input.workflowId,
+      nodeName,
+      message: `Node '${nodeName}' butuh credential tapi belum di-mapping.`,
+      meta: { credentialTypes: effectiveCredentialKeys(node) }
+    }))
   }
 
   return {
@@ -340,24 +419,36 @@ export function mergeValidationResponses(responses: ValidationResponse[]): Valid
   }
 }
 
+/**
+ * Referensi workflow di n8n bisa berupa string ID (versi lama) atau resource locator
+ * `{ __rl: true, mode: 'list' | 'id' | 'url', value }`. Expression (`={{ ... }}`)
+ * tidak bisa ditentukan secara statis, jadi diabaikan.
+ */
+function resolveWorkflowReference(reference: unknown): string | null {
+  if (reference && typeof reference === 'object') {
+    const { value, mode, id } = reference as Record<string, unknown>
+    if (mode === 'url' && typeof value === 'string') {
+      return value.match(/\/workflow\/([A-Za-z0-9_-]+)/)?.[1] ?? null
+    }
+    return resolveWorkflowReference(value ?? id)
+  }
+
+  if (typeof reference !== 'string') return null
+  const workflowId = reference.trim()
+  return /^[A-Za-z0-9_-]+$/.test(workflowId) ? workflowId : null
+}
+
 export function extractSelectedSubworkflowIds(workflow: N8nWorkflow | unknown): string[] {
   const ids = new Set<string>()
-  const nodes = extractWorkflowNodes(workflow)
 
-  for (const node of nodes) {
+  for (const node of extractWorkflowNodes(workflow)) {
+    // Node "n8n" juga punya parameter workflowId, tapi itu target API, bukan sub-workflow.
+    if (node.type === 'n8n-nodes-base.n8n') continue
+
     const params = node.parameters ?? {}
-
-    const candidates = [
-      (params as any).workflowId,
-      (params as any).workflow?.id,
-      (params as any).workflow,
-      (params as any).workflowIdentifier
-    ]
-
-    for (const candidate of candidates) {
-      if (typeof candidate === 'string' && /^[A-Za-z0-9_-]+$/.test(candidate)) {
-        ids.add(candidate)
-      }
+    for (const candidate of [params.workflowId, params.workflow, params.workflowIdentifier]) {
+      const workflowId = resolveWorkflowReference(candidate)
+      if (workflowId) ids.add(workflowId)
     }
   }
 
@@ -387,7 +478,7 @@ export function assertMapScope(input: {
     code: 'WORKFLOW_MAP_OUT_OF_SCOPE',
     workflowId,
     message:
-      `Workflow map ${workflowId} tidak termasuk main workflow atau selected sub-workflow.`
+      `Workflow map ${workflowId} tidak termasuk workflow utama atau sub-workflow yang dipanggilnya.`
   }))
 
   return {

@@ -55,9 +55,11 @@ export type WorkflowMapResponse = {
     workflowId: string
     workflowName: string
     path: string
+    available: boolean
   }>
   maps: MapItem[]
-  credentials?: N8nCredentialOption[]
+  credentials: N8nCredentialOption[]
+  credentialsAvailable: boolean
 }
 
 export type ValidationIssue = {

@@ -51,6 +51,7 @@ export type N8nNode = {
   type?: string
   parameters?: Record<string, any>
   credentials?: Record<string, any>
+  disabled?: boolean
 }
 
 export type N8nWorkflow = {
