@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, GitBranch, RefreshCcw, Search, Users, Workflow } from 'lucide-react'
 import type { BranchInfo } from './types'
 import { api } from './api/client'
@@ -53,12 +53,12 @@ function WorkflowRow({ workflow, navigate }: { workflow: BranchInfo; navigate: (
   return <button onClick={() => navigate(`/mappings/${workflow.workflowId}`)} className="flex w-full items-center justify-between gap-4 border-t border-slate-100 px-5 py-4 text-left hover:bg-slate-50"><div className="min-w-0"><div className="flex items-center gap-2"><Workflow className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate font-medium text-slate-900">{workflow.workflowName || workflow.workflowId}</span></div><p className="mt-1 pl-6 font-mono text-xs text-slate-400">{workflow.workflowId} · {workflow.folderPath || 'Root'}</p></div><div className="flex shrink-0 items-center gap-3"><span className="hidden font-mono text-xs text-slate-400 md:block">{workflow.headSha}</span><span className="cm-badge bg-emerald-50 text-emerald-700">{workflow.status}</span><ArrowRight className="h-4 w-4 text-slate-300" /></div></button>
 }
 
-function WorkflowFolderNode({ folder, navigate, expandedFolders, toggleFolder, depth = 0 }: { folder: WorkflowFolder; navigate: (path: string) => void; expandedFolders: Set<string>; toggleFolder: (path: string) => void; depth?: number }) {
-  const folderKey = `${depth}:${folder.name}`
+function WorkflowFolderNode({ folder, navigate, expandedFolders, toggleFolder, depth = 0, parentKey = '' }: { folder: WorkflowFolder; navigate: (path: string) => void; expandedFolders: Set<string>; toggleFolder: (path: string) => void; depth?: number; parentKey?: string }) {
+  const folderKey = `${parentKey}/${folder.name}`
   const expanded = expandedFolders.has(folderKey)
   const hasChildren = folder.children.length > 0
   const hasWorkflows = folder.workflows.length > 0
-  return <div className="cm-card overflow-hidden"><button type="button" onClick={() => toggleFolder(folderKey)} className="flex w-full items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3 text-left hover:bg-slate-100"><div className="flex min-w-0 items-center gap-3" style={{ paddingLeft: `${depth * 18}px` }}><ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} /><div><p className="text-sm font-semibold text-slate-800">{folder.name}</p><p className="text-xs text-slate-400">{hasChildren ? `${folder.children.length} sub-folder${folder.children.length === 1 ? '' : 's'}` : 'Metadata sub-folder'}</p></div></div><span className="cm-badge bg-white text-slate-500 ring-1 ring-slate-200">{folder.workflowCount} workflow{folder.workflowCount === 1 ? '' : 's'}</span></button>{expanded && <div>{hasWorkflows && <div>{folder.workflows.map((workflow) => <WorkflowRow key={workflow.branchName} workflow={workflow} navigate={navigate} />)}</div>}{hasChildren && <div className="space-y-3 bg-slate-50/50 p-3">{folder.children.map((child) => <WorkflowFolderNode key={`${folderKey}/${child.name}`} folder={child} navigate={navigate} expandedFolders={expandedFolders} toggleFolder={toggleFolder} depth={depth + 1} />)}</div>}</div>}</div>
+  return <div className="cm-card overflow-hidden"><button type="button" onClick={() => toggleFolder(folderKey)} className="flex w-full items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-3 text-left hover:bg-slate-100"><div className="flex min-w-0 items-center gap-3" style={{ paddingLeft: `${depth * 18}px` }}><ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} /><div><p className="text-sm font-semibold text-slate-800">{folder.name}</p><p className="text-xs text-slate-400">{hasChildren ? `${folder.children.length} sub-folder${folder.children.length === 1 ? '' : 's'}` : 'Metadata sub-folder'}</p></div></div><span className="cm-badge bg-white text-slate-500 ring-1 ring-slate-200">{folder.workflowCount} workflow{folder.workflowCount === 1 ? '' : 's'}</span></button>{expanded && <div>{hasWorkflows && <div>{folder.workflows.map((workflow) => <WorkflowRow key={workflow.branchName} workflow={workflow} navigate={navigate} />)}</div>}{hasChildren && <div className="space-y-3 bg-slate-50/50 p-3">{folder.children.map((child) => <WorkflowFolderNode key={`${folderKey}/${child.name}`} folder={child} navigate={navigate} expandedFolders={expandedFolders} toggleFolder={toggleFolder} depth={depth + 1} parentKey={folderKey} />)}</div>}</div>}</div>
 }
 
 function WorkflowsPage({ navigate, path }: PageProps & { path: string }) {
@@ -141,8 +141,12 @@ export default function App() {
   const [sessionLoading, setSessionLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [path, setPath] = useState(() => { const current = window.location.pathname + window.location.search; return current === '/' ? '/dashboard' : current })
-  const navigate = (next: string) => { window.history.pushState({}, '', next); setPath(next) }
-  useEffect(() => { const handler = () => setPath(window.location.pathname + window.location.search); window.addEventListener('popstate', handler); return () => window.removeEventListener('popstate', handler) }, [])
+  const hasUnsavedChanges = useRef(false)
+  const currentPath = useRef(path)
+  currentPath.current = path
+  const confirmLeave = () => !hasUnsavedChanges.current || window.confirm('Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?')
+  const navigate = (next: string) => { if (!confirmLeave()) return; window.history.pushState({}, '', next); setPath(next) }
+  useEffect(() => { const handler = () => { if (confirmLeave()) setPath(window.location.pathname + window.location.search); else window.history.pushState({}, '', currentPath.current) }; window.addEventListener('popstate', handler); return () => window.removeEventListener('popstate', handler) }, [])
   useEffect(() => { api.me().then((res) => { if (!res.authenticated || !res.user) { api.login(); return }; setUser(res.user) }).catch((err) => setError(err?.message ?? 'Gagal memuat session login.')).finally(() => setSessionLoading(false)) }, [])
   if (sessionLoading) return <Loading />
   if (error) return <div className="flex min-h-screen items-center justify-center"><ErrorBox message={error} onRetry={() => api.login()} /></div>
@@ -150,5 +154,5 @@ export default function App() {
   const route = path.split('?')[0]
   // Workflow yang diedit selalu diambil dari URL, supaya tombol Back/Forward tidak menyisakan workflow lama.
   const editorWorkflowId = route.startsWith('/mappings/') ? decodeURIComponent(route.split('/')[2] ?? '') : ''
-  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)]"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-5 py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : <DashboardPage />}</main></div></div>
+  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-4 py-5 md:px-5 md:py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} onDirtyChange={(dirty) => { hasUnsavedChanges.current = dirty }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : <DashboardPage />}</main></div></div>
 }

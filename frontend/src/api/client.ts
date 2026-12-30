@@ -1,4 +1,4 @@
-import type { AuditLog, BranchInfo, MapMutationPayload, ValidationResponse, WorkflowMapResponse } from '../types'
+import type { AuditLog, BranchInfo, CredentialSuggestion, MapMutationPayload, ValidationResponse, WorkflowMapResponse } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 let workflowsController: AbortController | null = null
@@ -47,6 +47,7 @@ export const api = {
   listBranches: (q?: string) => request<{ data: BranchInfo[]; pagination: { page: number; limit: number; total: number } }>(`/api/branches${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   syncBranches: (branchName?: string) => request('/api/branches/sync', { method: 'POST', body: JSON.stringify({ branchName }) }),
   getWorkflowMap: (branchName: string, workflowId: string) => request<WorkflowMapResponse>(`/api/workflow-maps/${encodeURIComponent(workflowId)}?branch=${encodeURIComponent(branchName)}&includeSubflows=true`),
+  suggestions: (workflowId: string) => request<{ maps: Array<{ workflowId: string; suggestions: CredentialSuggestion[] }> }>(`/api/workflow-maps/${encodeURIComponent(workflowId)}/suggestions`),
   validateMap: (payload: MapMutationPayload) => request<ValidationResponse>('/api/workflow-maps/validate', { method: 'POST', body: JSON.stringify(payload) }),
   saveDraft: (payload: MapMutationPayload) => request<any>('/api/workflow-maps/drafts', { method: 'POST', body: JSON.stringify(payload) }),
   commit: (payload: MapMutationPayload & { commitMessage?: string }) => request<any>('/api/workflow-maps/commit', { method: 'POST', body: JSON.stringify(payload) }),

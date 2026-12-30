@@ -1,134 +1,95 @@
-import { Plus, Trash2 } from 'lucide-react'
-import type { CredentialEntry, CredentialNodeOption, N8nCredentialOption } from '../types'
+import { Trash2 } from 'lucide-react'
+import type { NodeRow, NodeStatus } from '../lib/mapping'
 
 type Props = {
-  entries: CredentialEntry[]
-  onChange: (entries: CredentialEntry[]) => void
-  nodeOptions?: CredentialNodeOption[]
-  credentials?: N8nCredentialOption[]
+  rows: NodeRow[]
+  /** Keterangan per node, misalnya alasan isi otomatis. */
+  notes: Record<string, string>
+  disabled: boolean
+  onSelect: (nodeName: string, credential: { id: string; name: string } | null) => void
 }
 
-function emptyEntry(): CredentialEntry {
-  return { nodeName: '', credentialName: '', credentialId: '' }
+const STATUS: Record<NodeStatus, { label: string; className: string }> = {
+  ready: { label: 'Siap', className: 'bg-emerald-50 text-emerald-700' },
+  renamed: { label: 'Nama berubah', className: 'bg-amber-50 text-amber-800' },
+  missing: { label: 'Credential hilang', className: 'bg-rose-50 text-rose-700' },
+  empty: { label: 'Belum diisi', className: 'bg-amber-50 text-amber-800' },
+  disabled: { label: 'Node nonaktif', className: 'bg-slate-100 text-slate-600' },
+  unmappable: { label: 'Tidak bisa diisi', className: 'bg-rose-50 text-rose-700' },
+  orphan: { label: 'Node tidak ada', className: 'bg-rose-50 text-rose-700' }
 }
 
-export function MappingTable({ entries, onChange, nodeOptions = [], credentials = [] }: Props) {
-  const nodeTypeByName = new Map(nodeOptions.map((option) => [option.nodeName, option.credentialType]))
-
-
-  function updateCredential(index: number, credentialId: string) {
-    const selected = credentials.find((item) => item.id === credentialId)
-    const next = entries.map((entry, i) => (
-      i === index
-        ? { ...entry, credentialId: selected?.id ?? '', credentialName: selected?.name ?? '' }
-        : entry
-    ))
-    onChange(next)
+function CredentialCell({ row, note, disabled, onSelect }: { row: NodeRow; note?: string; disabled: boolean; onSelect: Props['onSelect'] }) {
+  if (row.status === 'unmappable') {
+    return <p className="text-sm text-slate-600">Nama node ini dobel, atau node-nya punya lebih dari satu tipe credential. Perbaiki dulu di n8n.</p>
   }
 
-  function updateNode(index: number, nodeName: string) {
-    const next = entries.map((entry, i) => (
-      i === index
-        ? { ...entry, nodeName, credentialId: '', credentialName: '' }
-        : entry
-    ))
-    onChange(next)
-  }
-
-  function deleteRow(index: number) {
-    onChange(entries.filter((_, i) => i !== index))
-  }
-
-  function addRow() {
-    onChange([...entries, emptyEntry()])
-  }
-
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button className="cm-btn-primary" onClick={addRow}>
-          <Plus className="h-4 w-4" /> Add Row
+  if (row.status === 'orphan') {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">{row.entry?.credentialName}. Node ini sudah dihapus atau di-rename di n8n.</p>
+        <button className="cm-btn-secondary" disabled={disabled} onClick={() => onSelect(row.nodeName, null)}>
+          <Trash2 className="h-4 w-4" /> Hapus
         </button>
       </div>
+    )
+  }
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">nodeName</th>
-                <th className="px-4 py-3">credential</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {entries.map((entry, index) => {
-                const nodeType = nodeTypeByName.get(entry.nodeName) ?? ''
-                const filteredCredentials = credentials.filter((item) => item.type === nodeType)
-                const selectedByOtherRows = new Set(
-                  entries
-                    .filter((_, rowIndex) => rowIndex !== index)
-                    .map((item) => item.nodeName)
-                    .filter(Boolean)
-                )
-                const availableNodeOptions = nodeOptions.filter(
-                  (option) => option.nodeName === entry.nodeName || !selectedByOtherRows.has(option.nodeName)
-                )
+  const selectedId = row.entry?.credentialId ?? ''
+  const isListed = row.candidates.some((item) => item.id === selectedId)
 
-                // Nilai lama yang sudah tidak valid tetap ditampilkan, supaya ketahuan apa yang harus diganti.
-                const nodeMissing = Boolean(entry.nodeName) && !nodeTypeByName.has(entry.nodeName)
-                const credentialMissing = Boolean(entry.credentialId) && !filteredCredentials.some((item) => item.id === entry.credentialId)
-
-                return (
-                  <tr key={index}>
-                    <td className="px-4 py-3">
-                      <select
-                        className="cm-input"
-                        value={entry.nodeName}
-                        onChange={(event) => updateNode(index, event.target.value)}
-                      >
-                        <option value="">Pilih node...</option>
-                        {nodeMissing && <option value={entry.nodeName}>{entry.nodeName} (tidak ada di workflow)</option>}
-                        {availableNodeOptions.map((option) => (
-                          <option key={option.nodeName} value={option.nodeName}>{option.label}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        className="cm-input"
-                        value={entry.credentialId}
-                        onChange={(event) => updateCredential(index, event.target.value)}
-                        disabled={!entry.nodeName}
-                      >
-                        <option value="">{entry.nodeName ? 'Pilih credential...' : 'Pilih node dulu'}</option>
-                        {credentialMissing && <option value={entry.credentialId}>{entry.credentialName} (tidak ada di daftar n8n)</option>}
-                        {filteredCredentials.map((cred) => (
-                          <option key={cred.id} value={cred.id}>{cred.name}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button className="cm-btn-danger" onClick={() => deleteRow(index)}>
-                        <Trash2 className="h-4 w-4" /> Delete
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-
-              {entries.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-10 text-center text-slate-500">
-                    Belum ada mapping. Klik Add Row.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+  return (
+    <div>
+      <select
+        className="cm-input"
+        aria-label={`Credential untuk ${row.nodeName}`}
+        value={selectedId}
+        disabled={disabled}
+        onChange={(event) => onSelect(row.nodeName, row.candidates.find((item) => item.id === event.target.value) ?? null)}
+      >
+        <option value="">Belum diisi</option>
+        {selectedId && !isListed && <option value={selectedId}>{row.entry?.credentialName}</option>}
+        {row.candidates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+      {row.status === 'missing' && (
+        <p className="mt-1 text-xs text-rose-700">“{row.entry?.credentialName}” tidak ada di n8n atau tipenya tidak cocok. Pilih penggantinya.</p>
+      )}
+      {row.status === 'renamed' && row.currentName && (
+        <p className="mt-1 text-xs text-amber-800">
+          Di file tertulis “{row.entry?.credentialName}”.{' '}
+          <button className="font-medium underline" disabled={disabled} onClick={() => onSelect(row.nodeName, { id: selectedId, name: row.currentName! })}>
+            Perbarui namanya
+          </button>
+        </p>
+      )}
+      {row.status === 'empty' && row.candidates.length === 0 && (
+        <p className="mt-1 text-xs text-slate-500">Tidak ada credential bertipe {row.credentialType} di n8n.</p>
+      )}
+      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
     </div>
+  )
+}
+
+export function MappingTable({ rows, notes, disabled, onSelect }: Props) {
+  if (rows.length === 0) {
+    return <p className="px-5 py-8 text-center text-sm text-slate-500">Workflow ini tidak punya node yang butuh credential.</p>
+  }
+
+  return (
+    <ul className="divide-y divide-slate-100">
+      {rows.map((row) => (
+        <li key={row.nodeName} className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:items-center">
+          <div className="min-w-0">
+            <p className="break-words text-sm font-medium text-slate-900">{row.nodeName}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
+              <span className="font-mono">{row.credentialType}</span>
+              {row.sourceName && <span>· asalnya {row.sourceName}</span>}
+            </p>
+          </div>
+          <CredentialCell row={row} note={notes[row.nodeName]} disabled={disabled} onSelect={onSelect} />
+          <span className={`cm-badge justify-self-start md:justify-self-end ${STATUS[row.status].className}`}>{STATUS[row.status].label}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

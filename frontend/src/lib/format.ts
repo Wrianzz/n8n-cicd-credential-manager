@@ -5,7 +5,3 @@ export function formatDate(value?: string) {
     timeStyle: 'short'
   }).format(new Date(value))
 }
-
-export function stringifyPretty(value: unknown) {
-  return JSON.stringify(value, null, 2)
-}

@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { config, assertValidBranchName, assertValidWorkflowId } from '../../config.js'
+import { allowedBranchRegex, config, assertValidBranchName, assertValidWorkflowId } from '../../config.js'
 import { AppError } from '../../utils/app-error.js'
 
 const execFileAsync = promisify(execFile)
@@ -124,6 +124,47 @@ export class GitService {
     try { return JSON.parse(content) as T } catch {
       throw new AppError(422, 'REPO_JSON_INVALID', `File ${filePath} bukan JSON valid.`, { filePath })
     }
+  }
+
+  /** Daftar workflow dari data lokal, tanpa fetch. */
+  async listWorkflowIds(): Promise<string[]> {
+    const { stdout } = await this.git(['for-each-ref', `refs/remotes/${this.remote}/workflow`, '--format=%(refname:lstrip=3)'])
+    return stdout.split('\n').filter((name) => allowedBranchRegex.test(name)).map((name) => name.replace('workflow/', ''))
+  }
+
+  /** Membaca banyak file lewat satu proses git, jauh lebih ringan daripada satu `git show` per file. */
+  async readFilesFromBranches(files: Array<{ branchName: string; filePath: string }>): Promise<Array<string | null>> {
+    if (files.length === 0) return []
+    const names = files.map(({ branchName, filePath }) => {
+      assertValidBranchName(branchName)
+      return `${this.remote}/${branchName}:${this.assertSafeRepoRelativePath(filePath)}`
+    })
+
+    const output = await new Promise<Buffer>((resolve, reject) => {
+      const child = spawn('git', ['cat-file', '--batch'], { cwd: this.repoPath })
+      const chunks: Buffer[] = []
+      let stderr = ''
+      const fail = (reason: string) => reject(new AppError(500, 'GIT_COMMAND_FAILED', 'Git command gagal: git cat-file --batch', { stderr: reason }))
+      child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk))
+      child.stderr.on('data', (chunk) => { stderr += String(chunk) })
+      child.on('error', (error) => fail(error.message))
+      child.on('close', (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : fail(stderr)))
+      child.stdin.on('error', () => {})
+      child.stdin.end(`${names.join('\n')}\n`)
+    })
+
+    // Tiap jawaban: "<sha> blob <ukuran>\n<isi>\n", atau "<nama> missing\n".
+    let offset = 0
+    return names.map(() => {
+      const headerEnd = output.indexOf(10, offset)
+      const header = output.toString('utf8', offset, headerEnd)
+      offset = headerEnd + 1
+      const size = header.match(/^[0-9a-f]+ blob (\d+)$/)?.[1]
+      if (size === undefined) return null
+      const content = output.toString('utf8', offset, offset + Number(size))
+      offset += Number(size) + 1
+      return content
+    })
   }
 
   workflowJsonPath(workflowId: string) { assertValidWorkflowId(workflowId); return `workflows/${workflowId}.json` }

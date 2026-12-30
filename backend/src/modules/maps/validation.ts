@@ -111,7 +111,10 @@ function effectiveCredentialKeys(node: N8nNode): string[] {
 export type CredentialNodeOption = {
   nodeName: string
   credentialType: string
-  label: string
+  /** Credential yang tersimpan di workflow JSON, yaitu milik environment asal. */
+  sourceCredentialId: string | null
+  sourceCredentialName: string | null
+  disabled: boolean
 }
 
 export function extractCredentialNodeOptions(rawWorkflow: unknown): CredentialNodeOption[] {
@@ -126,10 +129,13 @@ export function extractCredentialNodeOptions(rawWorkflow: unknown): CredentialNo
     if (credentialTypes.length === 0) continue
 
     for (const credentialType of credentialTypes) {
+      const source = node.credentials?.[credentialType]
       options.push({
         nodeName,
         credentialType,
-        label: `${nodeName} - ${credentialType}`
+        sourceCredentialId: source?.id ? String(source.id) : null,
+        sourceCredentialName: source?.name ? String(source.name) : null,
+        disabled: Boolean(node.disabled)
       })
     }
   }

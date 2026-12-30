@@ -22,7 +22,17 @@ export type CredentialMap = {
 export type CredentialNodeOption = {
   nodeName: string
   credentialType: string
-  label: string
+  sourceCredentialId: string | null
+  sourceCredentialName: string | null
+  disabled: boolean
+}
+
+export type CredentialSuggestion = {
+  nodeName: string
+  credentialId: string
+  credentialName: string
+  reason: 'history' | 'name' | 'only_option'
+  workflowCount?: number
 }
 
 export type MapItem = {
@@ -32,7 +42,7 @@ export type MapItem = {
   exists: boolean
   map: CredentialMap
   included?: boolean
-  credentialNodeOptions?: CredentialNodeOption[]
+  credentialNodeOptions: CredentialNodeOption[]
 }
 
 export type N8nCredentialOption = {

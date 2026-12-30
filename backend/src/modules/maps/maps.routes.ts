@@ -11,6 +11,7 @@ import { draftService, type DraftPayload } from '../drafts/draft.service.js'
 import { gitService } from '../git/git.service.js'
 import { CommitSchema, MapMutationSchema } from './map.schema.js'
 import { credentialsService } from './credentials.service.js'
+import { collectMappingChoices, suggestCredentials, type MappingChoice } from './suggestions.js'
 import { assertMapScope, extractCredentialNodeOptions, extractSelectedSubworkflowIds, mergeValidationResponses, validateCredentialMap } from './validation.js'
 
 const branchLocks = new Set<string>()
@@ -84,6 +85,30 @@ async function validateMutationPayload(payload: DraftPayload) {
   }
 
   return mergeValidationResponses(responses)
+}
+
+function parseJsonOrNull<T>(content: string | null): T | null {
+  if (!content) return null
+  try { return JSON.parse(content) as T } catch { return null }
+}
+
+/** Mengumpulkan pilihan mapping yang sudah di-commit di semua branch workflow. */
+async function loadMappingChoices(): Promise<MappingChoice[]> {
+  const workflowIds = await gitService.listWorkflowIds()
+  const files = await gitService.readFilesFromBranches(workflowIds.flatMap((workflowId) => {
+    const branchName = `workflow/${workflowId}`
+    return [
+      { branchName, filePath: gitService.workflowJsonPath(workflowId) },
+      { branchName, filePath: gitService.credentialMapPath(workflowId) }
+    ]
+  }))
+
+  return workflowIds.flatMap((workflowId, index) => {
+    // File rusak di workflow lain tidak boleh menggagalkan saran untuk workflow ini.
+    const workflow = parseJsonOrNull<unknown>(files[index * 2])
+    const map = parseJsonOrNull<CredentialMap>(files[index * 2 + 1])
+    return workflow && Array.isArray(map?.entries) ? collectMappingChoices(workflowId, workflow, map) : []
+  })
 }
 
 function toDraftPayload(input: z.infer<typeof MapMutationSchema>): DraftPayload {
@@ -173,6 +198,33 @@ export async function registerMapRoutes(app: FastifyInstance) {
       maps,
       credentials: credentials ?? [],
       credentialsAvailable: credentials !== null
+    }
+  })
+
+  app.get('/api/workflow-maps/:workflowId/suggestions', async (req) => {
+    const { workflowId } = z.object({ workflowId: z.string() }).parse(req.params)
+    assertValidWorkflowId(workflowId)
+    const branchName = `workflow/${workflowId}`
+    assertValidBranchName(branchName)
+
+    const workflow = await loadWorkflow(branchName, workflowId)
+    const [credentials, choices] = await Promise.all([credentialsService.list(), loadMappingChoices()])
+    if (!credentials) {
+      throw new AppError(503, 'N8N_UNAVAILABLE', 'Daftar credential n8n tidak bisa dimuat, jadi isi otomatis belum bisa dipakai.')
+    }
+
+    const targets: Array<{ workflowId: string; workflow: unknown }> = [{ workflowId, workflow }]
+    for (const subId of extractSelectedSubworkflowIds(workflow)) {
+      if (subId === workflowId) continue
+      const subWorkflow = await gitService.readJsonFromBranch<N8nWorkflow>(branchName, gitService.workflowJsonPath(subId))
+      if (subWorkflow) targets.push({ workflowId: subId, workflow: subWorkflow })
+    }
+
+    return {
+      maps: targets.map((target) => ({
+        workflowId: target.workflowId,
+        suggestions: suggestCredentials({ options: extractCredentialNodeOptions(target.workflow), choices, credentials })
+      }))
     }
   })
 
