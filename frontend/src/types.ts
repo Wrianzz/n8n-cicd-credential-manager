@@ -109,10 +109,35 @@ export type AuditLog = {
   action: string
   branchName?: string
   workflowId?: string
-  targetPath?: string
-  beforeHash?: string
-  afterHash?: string
+  workflowName: string | null
   commitSha?: string
-  traceId: string
+  diffJson?: { before: Record<string, CredentialMap>; after: Record<string, CredentialMap> }
+  metadata?: { source?: string }
   createdAt: string
+}
+
+export type CredentialUsage = {
+  credentialId: string
+  credentialName: string
+  credentialType: string
+  existsInN8n: boolean | null
+  workflows: Array<{
+    workflowId: string
+    workflowName: string | null
+    nodes: Array<{ nodeName: string; subworkflowName: string | null }>
+  }>
+}
+
+export type CredentialUsageResponse = {
+  usages: CredentialUsage[]
+  credentials: N8nCredentialOption[]
+  credentialsAvailable: boolean
+}
+
+export type ReplaceResult = {
+  status: 'committed' | 'no_changes'
+  workflowId: string
+  commitSha?: string
+  message?: string
+  remainingErrors?: string[]
 }

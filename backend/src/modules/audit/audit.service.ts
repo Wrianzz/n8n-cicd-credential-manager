@@ -56,7 +56,7 @@ export class AuditService {
     return log
   }
 
-  async list(filter: { branchName?: string; workflowId?: string; limit?: number; page?: number }) {
+  async list(filter: { matches?: (log: AuditLog) => boolean; limit?: number; page?: number } = {}) {
     const page = filter.page ?? 1
     const limit = filter.limit ?? 20
     const rows: AuditLog[] = []
@@ -66,8 +66,7 @@ export class AuditService {
       let log: AuditLog
       // Baris terakhir bisa terpotong kalau server mati saat menulis.
       try { log = JSON.parse(line) as AuditLog } catch { continue }
-      if (filter.branchName && log.branchName !== filter.branchName) continue
-      if (filter.workflowId && log.workflowId !== filter.workflowId) continue
+      if (filter.matches && !filter.matches(log)) continue
       rows.push(log)
     }
 

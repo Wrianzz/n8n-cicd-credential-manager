@@ -1,4 +1,4 @@
-import type { AuditLog, BranchInfo, CredentialSuggestion, MapMutationPayload, ValidationResponse, WorkflowMapResponse } from '../types'
+import type { AuditLog, BranchInfo, CredentialSuggestion, CredentialUsageResponse, MapMutationPayload, ReplaceResult, ValidationResponse, WorkflowMapResponse } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 let workflowsController: AbortController | null = null
@@ -51,5 +51,7 @@ export const api = {
   validateMap: (payload: MapMutationPayload) => request<ValidationResponse>('/api/workflow-maps/validate', { method: 'POST', body: JSON.stringify(payload) }),
   saveDraft: (payload: MapMutationPayload) => request<any>('/api/workflow-maps/drafts', { method: 'POST', body: JSON.stringify(payload) }),
   commit: (payload: MapMutationPayload & { commitMessage?: string }) => request<any>('/api/workflow-maps/commit', { method: 'POST', body: JSON.stringify(payload) }),
-  listAudit: (branchName?: string, workflowId?: string) => { const params = new URLSearchParams(); if (branchName) params.set('branch', branchName); if (workflowId) params.set('workflowId', workflowId); return request<{ data: AuditLog[]; pagination: { total: number } }>(`/api/audit-logs?${params}`) }
+  history: (filter: { q?: string; workflowId?: string; page: number; limit: number }) => request<{ data: AuditLog[]; pagination: { page: number; limit: number; total: number } }>(`/api/audit-logs?${new URLSearchParams({ actions: 'MAP_COMMIT,MAP_CONFLICT', ...(filter.q ? { q: filter.q } : {}), ...(filter.workflowId ? { workflowId: filter.workflowId } : {}), page: String(filter.page), limit: String(filter.limit) })}`),
+  credentialUsage: () => request<CredentialUsageResponse>('/api/credential-usage'),
+  replaceCredential: (payload: { workflowId: string; fromCredentialId: string; toCredentialId: string }) => request<ReplaceResult>('/api/credential-usage/replace', { method: 'POST', body: JSON.stringify(payload) })
 }

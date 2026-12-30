@@ -21,7 +21,7 @@ test('log tetap ada setelah restart, terbaru di atas, dan bisa difilter', async 
   await restarted.init()
   await restarted.create(entry('w3'))
   assert.deepEqual((await restarted.list({})).data.map((log) => log.workflowId), ['w3', 'w1', 'w2', 'w1'])
-  assert.equal((await restarted.list({ workflowId: 'w1' })).pagination.total, 2)
+  assert.equal((await restarted.list({ matches: (log) => log.workflowId === 'w1' })).pagination.total, 2)
   assert.deepEqual((await restarted.list({ page: 2, limit: 3 })).data.map((log) => log.workflowId), ['w1'])
 })
 

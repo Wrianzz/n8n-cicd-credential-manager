@@ -219,13 +219,12 @@ export class GitService {
     return this.extractWorkflowName(record.workflow) ?? this.extractWorkflowName(record.data)
   }
 
-  async withWorktree<T>(branchName: string, handler: (worktreePath: string) => Promise<T>): Promise<T> {
-    assertValidBranchName(branchName)
-    await this.fetch()
+  /** Memakai SHA yang sudah diperiksa pemanggil. Kalau remote berubah setelahnya, push yang akan menolak. */
+  async withWorktree<T>(commitSha: string, handler: (worktreePath: string) => Promise<T>): Promise<T> {
     const tempDir = await mkdtemp(path.join(tmpdir(), 'credential-manager-'))
     const worktreePath = path.join(tempDir, 'repo')
     try {
-      await this.git(['worktree', 'add', '--detach', worktreePath, `${this.remote}/${branchName}`])
+      await this.git(['worktree', 'add', '--detach', worktreePath, commitSha])
       await this.git(['config', 'user.name', 'Credential Manager'], { cwd: worktreePath })
       await this.git(['config', 'user.email', 'credential-manager@example.local'], { cwd: worktreePath })
       return await handler(worktreePath)
@@ -257,7 +256,14 @@ export class GitService {
     await this.git(['commit', '-m', message], { cwd: worktreePath })
     const { stdout } = await this.git(['rev-parse', 'HEAD'], { cwd: worktreePath })
     const commitSha = stdout.trim()
-    await this.git(['push', this.remote, `HEAD:${branchName}`], { cwd: worktreePath })
+    try {
+      await this.git(['push', this.remote, `HEAD:${branchName}`], { cwd: worktreePath })
+    } catch (error) {
+      if (error instanceof AppError && /non-fast-forward|fetch first|cannot lock ref/.test(JSON.stringify(error.details))) {
+        throw new AppError(409, 'REMOTE_BRANCH_CHANGED', `Branch ${branchName} baru saja berubah di remote. Muat ulang lalu coba lagi.`)
+      }
+      throw error
+    }
     return commitSha
   }
   private assertSafeRepoRelativePath(repoRelativePath: string) {

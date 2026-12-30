@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, RefreshCcw, Wand2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, History, RefreshCcw, Wand2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { buildRows, cleanEntries, describeChanges, setCredential, type NodeRow } from '../lib/mapping'
@@ -6,7 +6,7 @@ import type { CredentialEntry, CredentialSuggestion, MapItem, ValidationIssue, V
 import { MappingTable } from './MappingTable'
 import { ReviewDialog, type ReviewGroup } from './ReviewDialog'
 
-type Props = { workflowId: string; onBack: () => void; onDirtyChange: (dirty: boolean) => void }
+type Props = { workflowId: string; onBack: () => void; onHistory: () => void; onDirtyChange: (dirty: boolean) => void }
 type Feedback = { kind: 'success' | 'info' | 'error'; text: string; issues?: ValidationIssue[] }
 /** workflowId -> nodeName -> keterangan */
 type Notes = Record<string, Record<string, string>>
@@ -32,7 +32,7 @@ function IssueList({ issues }: { issues: ValidationIssue[] }) {
   return <ul className="mt-2 list-disc space-y-1 pl-5">{issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>
 }
 
-export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
+export function MappingEditor({ workflowId, onBack, onHistory, onDirtyChange }: Props) {
   const branchName = `workflow/${workflowId}`
 
   const [data, setData] = useState<WorkflowMapResponse | null>(null)
@@ -219,6 +219,7 @@ export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
             <p className="break-all font-mono text-xs text-slate-500">{branchName}</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button className="cm-btn-secondary" onClick={onHistory}><History className="h-4 w-4" /> Riwayat</button>
             <button className="cm-btn-secondary" onClick={reload} disabled={loading}><RefreshCcw className="h-4 w-4" /> Muat ulang</button>
             <button className="cm-btn-secondary" onClick={autofill} disabled={loading || !canAutofill}><Wand2 className="h-4 w-4" /> Isi otomatis</button>
           </div>

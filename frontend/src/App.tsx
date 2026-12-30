@@ -3,17 +3,16 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, GitBranch, RefreshCcw
 import type { BranchInfo } from './types'
 import { api } from './api/client'
 import { Header } from './components/Header'
+import { HistoryPage } from './components/HistoryPage'
 import { MappingEditor } from './components/MappingEditor'
+import { Empty, ErrorBox, Loading, PageHeader } from './components/Page'
+import { ReplacePage } from './components/ReplacePage'
 import { Sidebar } from './components/Sidebar'
 
 type CurrentUser = { id: string; email: string; name: string }
 type PageProps = { navigate: (path: string) => void }
 type WorkflowTeam = { name: string; workflowCount: number }
 type WorkflowFolder = { name: string; workflowCount: number; workflows: BranchInfo[]; children: WorkflowFolder[] }
-
-function PageHeader({ title, description, action }: { title: string; description: string; action?: any }) {
-  return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><h1 className="text-2xl font-semibold tracking-tight text-slate-950">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>{action}</div>
-}
 
 function StatCard({ label, value, icon: Icon }: { label: string; value: number | string; icon: typeof Users }) {
   return <div className="cm-card p-5"><div className="flex items-start justify-between"><div><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{value}</p></div><div className="rounded-lg bg-slate-100 p-2.5 text-slate-600"><Icon className="h-5 w-5" /></div></div></div>
@@ -22,10 +21,6 @@ function StatCard({ label, value, icon: Icon }: { label: string; value: number |
 function Info({ label, value, mono }: { label: string; value: any; mono?: boolean }) {
   return <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-xs text-slate-400">{label}</p><p className={`mt-1 font-medium text-slate-800 ${mono ? 'font-mono text-sm' : ''}`}>{value}</p></div>
 }
-
-function Loading() { return <div className="cm-card p-10 text-center text-sm text-slate-500">Loading...</div> }
-function Empty({ text }: { text: string }) { return <div className="p-10 text-center text-sm text-slate-500">{text}</div> }
-function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{message}{onRetry && <button className="ml-3 font-medium underline" onClick={onRetry}>Retry</button>}</div> }
 
 function DashboardPage() {
   const [data, setData] = useState<any>(null)
@@ -141,10 +136,11 @@ export default function App() {
   const [sessionLoading, setSessionLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [path, setPath] = useState(() => { const current = window.location.pathname + window.location.search; return current === '/' ? '/dashboard' : current })
-  const hasUnsavedChanges = useRef(false)
+  /** Pesan konfirmasi sebelum pindah halaman; null kalau aman ditinggal. */
+  const leaveWarning = useRef<string | null>(null)
   const currentPath = useRef(path)
   currentPath.current = path
-  const confirmLeave = () => !hasUnsavedChanges.current || window.confirm('Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?')
+  const confirmLeave = () => !leaveWarning.current || window.confirm(leaveWarning.current)
   const navigate = (next: string) => { if (!confirmLeave()) return; window.history.pushState({}, '', next); setPath(next) }
   useEffect(() => { const handler = () => { if (confirmLeave()) setPath(window.location.pathname + window.location.search); else window.history.pushState({}, '', currentPath.current) }; window.addEventListener('popstate', handler); return () => window.removeEventListener('popstate', handler) }, [])
   useEffect(() => { api.me().then((res) => { if (!res.authenticated || !res.user) { api.login(); return }; setUser(res.user) }).catch((err) => setError(err?.message ?? 'Gagal memuat session login.')).finally(() => setSessionLoading(false)) }, [])
@@ -154,5 +150,5 @@ export default function App() {
   const route = path.split('?')[0]
   // Workflow yang diedit selalu diambil dari URL, supaya tombol Back/Forward tidak menyisakan workflow lama.
   const editorWorkflowId = route.startsWith('/mappings/') ? decodeURIComponent(route.split('/')[2] ?? '') : ''
-  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-4 py-5 md:px-5 md:py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} onDirtyChange={(dirty) => { hasUnsavedChanges.current = dirty }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : <DashboardPage />}</main></div></div>
+  return <div className="min-h-screen bg-slate-50"><Header user={user} /><div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row"><Sidebar path={route} onNavigate={navigate} /><main className="min-w-0 flex-1 px-4 py-5 md:px-5 md:py-7 lg:px-8">{editorWorkflowId ? <MappingEditor key={editorWorkflowId} workflowId={editorWorkflowId} onBack={() => navigate('/mappings')} onHistory={() => navigate(`/history?workflowId=${editorWorkflowId}`)} onDirtyChange={(dirty) => { leaveWarning.current = dirty ? 'Perubahan mapping belum di-commit dan akan hilang. Tetap pindah halaman?' : null }} /> : route === '/workflows' ? <WorkflowsPage navigate={navigate} path={path} /> : route === '/mappings' ? <MappingsPage navigate={navigate} /> : route === '/replace' ? <ReplacePage onBusyChange={(busy) => { leaveWarning.current = busy ? 'Penggantian masih berjalan. Kalau pindah halaman, workflow yang belum diproses tidak akan diganti. Tetap pindah?' : null }} /> : route === '/history' ? <HistoryPage key={path} path={path} navigate={navigate} /> : <DashboardPage />}</main></div></div>
 }
