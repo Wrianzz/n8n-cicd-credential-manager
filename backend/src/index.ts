@@ -6,6 +6,7 @@ import { config } from './config.js'
 import { registerAuth } from './plugins/auth.js'
 import { registerErrorHandler } from './plugins/error-handler.js'
 import { registerAuditRoutes } from './modules/audit/audit.routes.js'
+import { auditService } from './modules/audit/audit.service.js'
 import { registerBranchRoutes } from './modules/branches/branches.routes.js'
 import { registerMapRoutes } from './modules/maps/maps.routes.js'
 import { registerMappingListRoutes } from './modules/maps/mappings.routes.js'
@@ -51,4 +52,5 @@ await registerRepositoryRoutes(app)
 await registerBranchRoutes(app)
 await registerMapRoutes(app)
 await registerAuditRoutes(app)
+await auditService.init()
 await app.listen({ port: config.PORT, host: config.HOST })

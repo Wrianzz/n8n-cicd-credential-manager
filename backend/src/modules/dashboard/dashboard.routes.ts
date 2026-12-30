@@ -1,17 +1,15 @@
 import type { FastifyInstance } from 'fastify'
-import { auditService } from '../audit/audit.service.js'
+import { z } from 'zod'
+import { booleanFromString } from '../../utils/env.js'
 import { gitService } from '../git/git.service.js'
 
 export async function registerDashboardRoutes(app: FastifyInstance) {
-  app.get('/api/dashboard', async () => {
+  app.get('/api/dashboard', async (req) => {
+    const query = z.object({ refresh: booleanFromString(false) }).parse(req.query)
+    if (query.refresh) await gitService.fetch()
     const branches = await gitService.listWorkflowBranches()
     const teams = new Set(branches.map((branch) => branch.teamFolder).filter(Boolean))
-    const mappingRows = await Promise.all(branches.map(async (branch) => {
-      const map = await gitService.readJsonFromBranch<{ entries?: unknown[] }>(branch.branchName, gitService.credentialMapPath(branch.workflowId))
-      return Array.isArray(map?.entries) && map.entries.length > 0
-    }))
-    const configuredMappings = mappingRows.filter(Boolean).length
-    const audit = auditService.list({ page: 1, limit: 8 })
+    const configuredMappings = branches.filter((branch) => branch.entryCount > 0).length
 
     return {
       summary: {
@@ -21,7 +19,6 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
         active: branches.length,
         attention: branches.length - configuredMappings
       },
-      recentActivity: audit.data,
       repository: {
         remote: gitService.getRemoteName(),
         workflowCount: branches.length,

@@ -15,6 +15,7 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV AUDIT_LOG_PATH=/data/audit/audit.jsonl
 
 RUN apk add --no-cache git ca-certificates openssh-client
 RUN git config --system --add safe.directory /data/n8n-cicd-workflows

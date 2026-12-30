@@ -31,13 +31,13 @@ function DashboardPage() {
   const [data, setData] = useState<any>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const load = () => { setLoading(true); setError(''); api.dashboard().then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false)) }
-  useEffect(load, [])
+  const load = (refresh = false) => { setLoading(true); setError(''); api.dashboard(refresh).then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false)) }
+  useEffect(() => load(), [])
   if (loading) return <Loading />
-  if (error) return <ErrorBox message={error} onRetry={load} />
+  if (error) return <ErrorBox message={error} onRetry={() => load(true)} />
   const s = data.summary
   return <>
-    <PageHeader title="Dashboard" description="Review the current state of workflow credential mappings and repository activity." action={<button className="cm-btn-secondary" onClick={load}><RefreshCcw className="h-4 w-4" /> Refresh</button>} />
+    <PageHeader title="Dashboard" description="Review the current state of workflow credential mappings and repository activity." action={<button className="cm-btn-secondary" onClick={() => load(true)}><RefreshCcw className="h-4 w-4" /> Refresh</button>} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <StatCard label="Teams" value={s.teams} icon={Users} />
       <StatCard label="Workflows" value={s.workflows} icon={Workflow} />

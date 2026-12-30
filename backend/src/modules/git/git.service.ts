@@ -16,6 +16,8 @@ export type BranchInfo = {
   teamFolder: string | null
   headSha: string
   status: 'active'
+  /** Jumlah entri di file mapping; 0 kalau belum ada. */
+  entryCount: number
 }
 
 type ExecOptions = {
@@ -23,7 +25,17 @@ type ExecOptions = {
   allowFailure?: boolean
 }
 
+function parseJsonOrNull(content: string | null): unknown {
+  if (!content) return null
+  try { return JSON.parse(content) } catch { return null }
+}
+
 export class GitService {
+  private lastFetchAt = 0
+  private fetching: Promise<void> | null = null
+  /** Isi branch hanya berubah kalau SHA-nya berubah, jadi hasil baca aman disimpan per SHA. */
+  private branchCache = new Map<string, { sha: string; info: BranchInfo }>()
+
   constructor(
     private readonly repoPath = config.REPO_PATH,
     private readonly remote = config.GIT_REMOTE
@@ -50,41 +62,58 @@ export class GitService {
     }
   }
 
-  async fetch() {
-    await this.git(['fetch', '--prune', this.remote])
+  /** Dilewati kalau fetch terakhir belum lebih tua dari maxAgeSeconds. Panggilan bersamaan berbagi satu proses. */
+  async fetch(maxAgeSeconds = 0) {
+    if (!this.fetching && Date.now() - this.lastFetchAt < maxAgeSeconds * 1000) return
+    this.fetching ??= this.git(['fetch', '--prune', this.remote])
+      .then(() => { this.lastFetchAt = Date.now() })
+      .finally(() => { this.fetching = null })
+    await this.fetching
   }
 
   async listWorkflowBranches(query?: string): Promise<BranchInfo[]> {
-    await this.fetch()
+    await this.fetch(config.GIT_FETCH_TTL_SECONDS)
     const { stdout } = await this.git([
       'for-each-ref',
       `refs/remotes/${this.remote}/workflow`,
-      '--format=%(refname:short)|%(objectname)'
+      '--format=%(refname:lstrip=3)|%(objectname)'
     ])
+    const heads = stdout.split('\n').filter(Boolean).map((line) => {
+      const [branchName, sha] = line.split('|')
+      return { branchName, sha }
+    }).filter(({ branchName }) => allowedBranchRegex.test(branchName))
 
-    const branches = await Promise.all(stdout
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map(async (line) => {
-        const [ref, sha] = line.split('|')
-        const branchName = ref.replace(`${this.remote}/`, '')
-        const workflowId = branchName.replace('workflow/', '')
-        const [workflow, folderPath] = await Promise.all([
-          this.readJsonFromBranch<unknown>(branchName, this.workflowJsonPath(workflowId)),
-          this.readWorkflowFolderPath(branchName, workflowId)
-        ])
+    const stale = heads.filter(({ branchName, sha }) => this.branchCache.get(branchName)?.sha !== sha)
+    const files = await this.readFilesFromBranches(stale.flatMap(({ branchName }) => {
+      const workflowId = branchName.replace('workflow/', '')
+      return [this.workflowJsonPath(workflowId), this.workflowMetadataPath(workflowId), this.credentialMapPath(workflowId)]
+        .map((filePath) => ({ branchName, filePath }))
+    }))
 
-        return {
-          branchName,
-          workflowId,
-          workflowName: this.extractWorkflowName(workflow),
-          folderPath,
-          teamFolder: this.extractTeamFolder(folderPath),
-          headSha: sha.slice(0, 12),
-          status: 'active' as const
-        }
-      }))
+    const fresh = stale.map(({ branchName, sha }, index) => {
+      const [workflow, metadata, map] = files.slice(index * 3, index * 3 + 3)
+      const folderPath = metadata?.trim() || null
+      const entries = (parseJsonOrNull(map) as { entries?: unknown } | null)?.entries
+      const info: BranchInfo = {
+        branchName,
+        workflowId: branchName.replace('workflow/', ''),
+        workflowName: this.extractWorkflowName(parseJsonOrNull(workflow)),
+        folderPath,
+        teamFolder: this.extractTeamFolder(folderPath),
+        headSha: sha.slice(0, 12),
+        status: 'active',
+        entryCount: Array.isArray(entries) ? entries.length : 0
+      }
+      return [branchName, { sha, info }] as const
+    })
+
+    // Disusun ulang dari daftar branch terbaru, supaya branch yang sudah dihapus tidak tertinggal.
+    const updated = new Map([...this.branchCache, ...fresh])
+    this.branchCache = new Map(heads.flatMap(({ branchName }) => {
+      const cached = updated.get(branchName)
+      return cached ? [[branchName, cached] as const] : []
+    }))
+    const branches = [...this.branchCache.values()].map(({ info }) => info)
 
     const normalizedQuery = query?.trim().toLowerCase()
 

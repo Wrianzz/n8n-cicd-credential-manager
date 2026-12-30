@@ -4,13 +4,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
 import { config } from '../config.js'
 import { AppError } from '../utils/app-error.js'
-import type { UserRole } from '../types.js'
 
 type SessionUser = {
   id: string
   email: string
   name: string
-  role: UserRole
 }
 
 type SessionData = {
@@ -20,8 +18,10 @@ type SessionData = {
   idToken?: string
   subject: string
   keycloakSessionId?: string
+  /** Kapan access token kedaluwarsa, bukan sesinya. */
   expiresAt: number
   createdAt: number
+  refreshing?: Promise<boolean>
 }
 
 type LoginState = {
@@ -41,10 +41,6 @@ function required(value: string | undefined, name: string): string {
   }
 
   return value
-}
-
-function defaultRole(): UserRole {
-  return 'editor'
 }
 
 function base64Url(input: Buffer): string {
@@ -310,13 +306,15 @@ async function refreshSession(session: SessionData): Promise<boolean> {
     : session.idToken
   const idClaims = idToken ? decodeJwtPayload(idToken) : {}
 
+  // Akses yang dicabut di Keycloak langsung mengakhiri sesi, tidak menunggu login berikutnya.
+  if (!hasRequiredClientRole(accessClaims, idClaims)) return false
+
   session.accessToken = accessToken
   session.refreshToken = payload.refresh_token
     ? String(payload.refresh_token)
     : session.refreshToken
   session.idToken = idToken
   session.expiresAt = Date.now() + Number(payload.expires_in ?? 300) * 1000
-  session.user.role = defaultRole()
 
   const subject = String(accessClaims.sub ?? idClaims.sub ?? session.subject)
   const keycloakSessionId = String(accessClaims.sid ?? idClaims.sid ?? session.keycloakSessionId ?? '')
@@ -338,13 +336,17 @@ async function getCurrentSession(req: FastifyRequest): Promise<SessionData | nul
 
   const now = Date.now()
 
-  if (session.expiresAt <= now) {
+  if (session.createdAt + config.SESSION_TTL_SECONDS * 1000 <= now) {
     sessions.delete(sessionId)
     return null
   }
 
+  // Access token yang sudah kedaluwarsa tetap bisa diperbarui selama refresh token berlaku,
+  // jadi user yang lama mengedit tanpa request tidak kehilangan sesinya.
   if (session.expiresAt - now < 60_000) {
-    const refreshed = await refreshSession(session)
+    // Request paralel berbagi satu refresh, karena refresh token bisa hanya sekali pakai.
+    session.refreshing ??= refreshSession(session).finally(() => { session.refreshing = undefined })
+    const refreshed = await session.refreshing
 
     if (!refreshed) {
       sessions.delete(sessionId)
@@ -463,13 +465,12 @@ function requireKeycloakConfig() {
 export async function registerAuth(app: FastifyInstance) {
   if (config.AUTH_MODE === 'dev') {
     app.addHook('preHandler', async (req) => {
-      const email = String(req.headers['x-user-email'] ?? 'operator@example.com')
+      const email = String(req.headers['x-user-email'] ?? config.DEV_USER_EMAIL)
 
       req.user = {
         id: email,
         email,
-        name: email.split('@')[0],
-        role: defaultRole()
+        name: email.split('@')[0]
       }
     })
 
@@ -582,8 +583,7 @@ export async function registerAuth(app: FastifyInstance) {
         accessClaims.preferred_username ??
         idClaims.preferred_username ??
         email.split('@')[0]
-      ),
-      role: defaultRole()
+      )
     }
 
     const sessionId = randomToken(48)
@@ -699,11 +699,4 @@ export async function registerAuth(app: FastifyInstance) {
   
     req.user = session.user
   })
-}
-
-export function requireRole(_minRole: UserRole) {
-  return async (_req: FastifyRequest, _reply: FastifyReply) => {
-    // Role disabled.
-    // Every authenticated user is treated as editor and allowed.
-  }
 }

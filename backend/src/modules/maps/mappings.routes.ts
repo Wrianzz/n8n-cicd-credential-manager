@@ -12,11 +12,7 @@ export async function registerMappingListRoutes(app: FastifyInstance) {
     }).parse(req.query)
 
     const branches = await gitService.listWorkflowBranches(query.q)
-    const rows = await Promise.all(branches.map(async (branch) => {
-      const map = await gitService.readJsonFromBranch<{ entries?: unknown[] }>(branch.branchName, gitService.credentialMapPath(branch.workflowId))
-      const entryCount = Array.isArray(map?.entries) ? map.entries.length : 0
-      return { ...branch, mappingExists: entryCount > 0, entryCount }
-    }))
+    const rows = branches.map((branch) => ({ ...branch, mappingExists: branch.entryCount > 0 }))
 
     const filtered = rows.filter((row) => query.status === 'all' || (query.status === 'configured' ? row.mappingExists : !row.mappingExists))
     const start = (query.page - 1) * query.limit

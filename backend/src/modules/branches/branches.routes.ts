@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { requireRole } from '../../plugins/auth.js'
 import { auditService } from '../audit/audit.service.js'
 import { gitService } from '../git/git.service.js'
 
@@ -26,7 +25,7 @@ export async function registerBranchRoutes(app: FastifyInstance) {
     }
   })
 
-  app.post('/api/branches/sync', { preHandler: requireRole('viewer') }, async (req) => {
+  app.post('/api/branches/sync', async (req) => {
     const body = z.object({
       branchName: z.string().optional(),
       force: z.boolean().optional()
@@ -34,7 +33,7 @@ export async function registerBranchRoutes(app: FastifyInstance) {
 
     await gitService.fetch()
 
-    auditService.create({
+    await auditService.create({
       actorEmail: req.user.email,
       action: 'BRANCH_SYNC',
       branchName: body.branchName,

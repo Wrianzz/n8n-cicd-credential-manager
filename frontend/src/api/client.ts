@@ -30,7 +30,7 @@ export const api = {
   me: () => request<{ authenticated: boolean; user: null | { id: string; email: string; name: string } }>('/api/auth/me'),
   login: () => { const returnTo = `${window.location.pathname}${window.location.search}`; window.location.href = `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}` },
   logout: () => { window.location.href = '/api/auth/logout' },
-  dashboard: () => request<any>('/api/dashboard'),
+  dashboard: (refresh = false) => request<any>(`/api/dashboard${refresh ? '?refresh=true' : ''}`),
   workflows: (q?: string, page = 1, limit = 20, team?: string) => {
     workflowsController?.abort()
     const controller = new AbortController()

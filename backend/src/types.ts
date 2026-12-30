@@ -1,10 +1,7 @@
-export type UserRole = 'viewer' | 'editor' | 'approver' | 'admin'
-
 export type AuthUser = {
   id: string
   email: string
   name?: string
-  role: UserRole
 }
 
 declare module 'fastify' {

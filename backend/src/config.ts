@@ -30,6 +30,10 @@ const EnvSchema = z.object({
 
   OIDC_REQUIRED_CLIENT_ROLE: z.string().optional(),
 
+  AUDIT_LOG_PATH: z.string().default('./data/audit.jsonl'),
+  /** Halaman daftar memakai hasil git fetch terakhir selama belum lewat batas ini. */
+  GIT_FETCH_TTL_SECONDS: z.coerce.number().min(0).default(30),
+
   SESSION_COOKIE_NAME: z.string().default('ccp_session'),
   SESSION_COOKIE_SECRET: z.string().min(32).optional(),
   SESSION_COOKIE_SECURE: booleanFromString(false),

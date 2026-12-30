@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { appendFile, mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { createInterface } from 'node:readline'
+import { config } from '../../config.js'
 
 export type AuditAction =
   | 'BRANCH_SYNC'
-  | 'MAP_VIEW'
   | 'MAP_VALIDATE'
   | 'DRAFT_SAVE'
   | 'MAP_COMMIT'
   | 'MAP_CONFLICT'
-  | 'PROMOTION_COPY'
 
 export type AuditLog = {
   id: string
@@ -25,27 +28,50 @@ export type AuditLog = {
   createdAt: string
 }
 
-const auditLogs: AuditLog[] = []
-
+/** Audit log append-only, satu JSON per baris, supaya tetap ada setelah restart. */
 export class AuditService {
-  create(input: Omit<AuditLog, 'id' | 'createdAt'>) {
-    const log: AuditLog = {
-      id: `aud_${randomUUID()}`,
-      createdAt: new Date().toISOString(),
-      ...input
+  private writes: Promise<void> = Promise.resolve()
+
+  constructor(private readonly filePath: string) {}
+
+  /** Dipanggil saat start, supaya folder yang tidak bisa ditulis ketahuan sebelum ada commit. */
+  async init() {
+    try {
+      await mkdir(path.dirname(this.filePath), { recursive: true })
+      // Baris baru memisahkan log berikutnya dari baris yang mungkin terpotong saat server mati.
+      await appendFile(this.filePath, '\n')
+    } catch (error) {
+      throw new Error(`Audit log ${this.filePath} tidak bisa ditulis. Cek AUDIT_LOG_PATH dan izin foldernya.`, { cause: error })
     }
-    auditLogs.unshift(log)
+  }
+
+  /** Tidak pernah melempar error: commit yang sudah di-push tidak boleh dilaporkan gagal hanya karena log. */
+  async create(input: Omit<AuditLog, 'id' | 'createdAt'>): Promise<AuditLog> {
+    const log: AuditLog = { id: `aud_${randomUUID()}`, createdAt: new Date().toISOString(), ...input }
+    const line = `${JSON.stringify(log)}\n`
+    this.writes = this.writes.then(() => appendFile(this.filePath, line)).catch((error) => {
+      console.error('[audit] gagal menulis audit log:', error, line)
+    })
+    await this.writes
     return log
   }
 
-  list(filter: { branchName?: string; workflowId?: string; limit?: number; page?: number }) {
+  async list(filter: { branchName?: string; workflowId?: string; limit?: number; page?: number }) {
     const page = filter.page ?? 1
     const limit = filter.limit ?? 20
-    const rows = auditLogs.filter((log) => {
-      if (filter.branchName && log.branchName !== filter.branchName) return false
-      if (filter.workflowId && log.workflowId !== filter.workflowId) return false
-      return true
-    })
+    const rows: AuditLog[] = []
+
+    for await (const line of createInterface({ input: createReadStream(this.filePath, 'utf8'), crlfDelay: Infinity })) {
+      if (!line) continue
+      let log: AuditLog
+      // Baris terakhir bisa terpotong kalau server mati saat menulis.
+      try { log = JSON.parse(line) as AuditLog } catch { continue }
+      if (filter.branchName && log.branchName !== filter.branchName) continue
+      if (filter.workflowId && log.workflowId !== filter.workflowId) continue
+      rows.push(log)
+    }
+
+    rows.reverse()
     return {
       data: rows.slice((page - 1) * limit, page * limit),
       pagination: { page, limit, total: rows.length }
@@ -53,4 +79,4 @@ export class AuditService {
   }
 }
 
-export const auditService = new AuditService()
+export const auditService = new AuditService(config.AUDIT_LOG_PATH)
