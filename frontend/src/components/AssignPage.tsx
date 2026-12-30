@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { AssignableNode, AssignableResponse, AssignableWorkflow, N8nCredentialOption } from '../types'
-import { ErrorBox, Loading, PageHeader } from './Page'
+import { CredentialPicker } from './CredentialPicker'
+import { Empty, ErrorBox, Loading, PageHeader } from './Page'
+import { Socket } from './Wire'
 
 type Props = { onBusyChange: (busy: boolean) => void }
 type Outcome = { kind: 'running' | 'done' | 'failed'; text: string; issues?: string[] }
@@ -11,9 +13,9 @@ const NEEDED = 'needed'
 const ALL = 'all'
 
 const OUTCOME_STYLE: Record<Outcome['kind'], string> = {
-  running: 'text-slate-500',
-  done: 'text-emerald-700',
-  failed: 'text-rose-700'
+  running: 'text-muted',
+  done: 'text-ok',
+  failed: 'text-bad'
 }
 
 const nodeKey = (workflow: AssignableWorkflow, node: AssignableNode) => JSON.stringify([workflow.workflowId, node.mapWorkflowId, node.nodeName])
@@ -73,6 +75,8 @@ export function AssignPage({ onBusyChange }: Props) {
 
   const isMissing = (node: AssignableNode) => Boolean(node.currentId) && credentialById.get(node.currentId!)?.type !== node.credentialType
   const needsCredential = (node: AssignableNode) => !node.currentId || isMissing(node)
+
+  const needCountByType = useMemo(() => new Map(countBy((data?.workflows ?? []).flatMap((item) => item.nodes.filter(needsCredential).map((node) => node.credentialType)))), [data])
 
   /** Semua node yang tipenya cocok dengan credential terpilih. */
   const matching = useMemo(() => (credential ? data!.workflows : [])
@@ -175,118 +179,113 @@ export function AssignPage({ onBusyChange }: Props) {
     setRunning(false)
   }
 
+  if (!data) return <><PageHeader title="Multi-Mappings" />{error ? <ErrorBox message={error} onRetry={load} /> : <Loading text="Membaca node di semua workflow..." />}</>
+
   return (
     <>
       <PageHeader
         title="Multi-Mappings"
         description="Pilih satu credential, lalu tentukan mau dipasang di node mana saja."
-        action={<button className="cm-btn-secondary" onClick={load} disabled={running || (!data && !error)}>Muat ulang</button>}
+        action={<button className="btn-secondary" onClick={load} disabled={running}>Muat ulang</button>}
       />
-      {error && <ErrorBox message={error} onRetry={load} />}
-      {!data && !error && <Loading />}
-      {data && !data.credentialsAvailable && <ErrorBox message="Daftar credential dari n8n gagal dimuat. Cek koneksi dan API key n8n di backend." onRetry={load} />}
+      {!data.credentialsAvailable && <ErrorBox message="Daftar credential dari n8n gagal dimuat. Cek koneksi dan API key n8n di backend." onRetry={load} />}
 
-      {data?.credentialsAvailable && (
-        <div className="space-y-6">
-          <section className="cm-card p-5">
-            <label className="block text-sm font-medium text-slate-700">
-              Credential yang mau dipasang
-              <select className="cm-input mt-1.5 font-normal" value={credentialId} disabled={running} onChange={(event) => chooseCredential(event.target.value)}>
-                <option value="">Pilih credential...</option>
-                {credentials.map((item) => (
-                  <option key={item.id} value={item.id} disabled={!nodeCountByType.has(item.type)}>
-                    {item.name} · {item.type}{nodeCountByType.has(item.type) ? '' : ' · tidak ada node yang cocok'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {credential && (
-              <p className="mt-2 text-sm text-slate-600">
-                {allNodes.length} node bertipe {credential.type}, {installedCount} di antaranya sudah memakai credential ini.{' '}
-                <span className="break-all font-mono text-xs text-slate-500">ID {credential.id}</span>
-              </p>
-            )}
-          </section>
+      {data.credentialsAvailable && (
+        <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <CredentialPicker credentials={credentials} selectedId={credentialId} nodeCounts={nodeCountByType} needCounts={needCountByType} disabled={running} onSelect={chooseCredential} />
+
+          {!credential && (
+            <div className="rounded-md border-2 border-dashed border-[#B9AFBD] px-6 py-16 text-center text-muted max-lg:hidden">
+              Pilih credential di sebelah kiri. Node yang tipenya cocok akan muncul di sini.
+            </div>
+          )}
 
           {credential && (
-            <section className="cm-card">
+            <section className="panel min-w-0">
+              <div className="px-5 pt-4">
+                <h2 className="break-words text-xl">{credential.name}</h2>
+                <p className="text-muted">
+                  {allNodes.length} node bertipe {credential.type}, {installedCount} sudah memakai credential ini. <span className="break-all font-mono text-xs">{credential.id}</span>
+                </p>
+              </div>
               <div className="grid gap-4 px-5 py-4 md:grid-cols-3">
-                <label className="block text-sm font-medium text-slate-700">
+                <label className="block font-semibold">
                   Kondisi sekarang
-                  <select className="cm-input mt-1.5 font-normal" value={condition} disabled={running} onChange={(event) => setCondition(event.target.value)}>
-                    <option value={NEEDED}>Belum diisi atau credential hilang ({installable.filter(({ node }) => needsCredential(node)).length})</option>
+                  <select className="field mt-1 font-normal" value={condition} disabled={running} onChange={(event) => setCondition(event.target.value)}>
+                    <option value={NEEDED}>Belum diisi atau hilang ({installable.filter(({ node }) => needsCredential(node)).length})</option>
                     <option value={ALL}>Semua ({installable.length})</option>
                     {currentOptions.map(([id, total]) => <option key={id} value={`id:${id}`}>Memakai {credentialById.get(id)?.name} ({total})</option>)}
                   </select>
                 </label>
-                <label className="block text-sm font-medium text-slate-700">
+                <label className="block font-semibold">
                   Credential asal
-                  <select className="cm-input mt-1.5 font-normal" value={source} disabled={running} onChange={(event) => setSource(event.target.value)}>
+                  <select className="field mt-1 font-normal" value={source} disabled={running} onChange={(event) => setSource(event.target.value)}>
                     <option value="">Semua</option>
                     {sourceOptions.map(([name, total]) => <option key={name} value={name}>{name} ({total})</option>)}
                   </select>
                 </label>
-                <label className="block text-sm font-medium text-slate-700">
+                <label className="block font-semibold">
                   Cari
-                  <input className="cm-input mt-1.5 font-normal" placeholder="Workflow, node, atau tim" value={query} disabled={running} onChange={(event) => setQuery(event.target.value)} />
+                  <input type="search" className="field mt-1 font-normal" placeholder="Workflow, node, atau tim" value={query} disabled={running} onChange={(event) => setQuery(event.target.value)} />
                 </label>
               </div>
 
               {/* Menempel di atas, supaya tombol dan progres tetap terlihat di daftar yang panjang. */}
-              <div className="sticky top-0 z-10 border-y border-slate-200 bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                  <label className="flex items-center gap-3 text-sm font-medium text-slate-900">
+              <div className="sticky top-0 z-10 border-y border-line bg-plum-soft">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
+                  <label className="flex items-center gap-3 font-semibold">
                     <input type="checkbox" className="h-4 w-4" checked={allSelected} disabled={running || selectableKeys.length === 0} onChange={() => toggle(selectableKeys, !allSelected)} />
                     Pilih semua yang tampil ({selectableKeys.length})
                   </label>
                   {running
-                    ? <button className="cm-btn-secondary" disabled={stopping} onClick={() => { stopRequested.current = true; setStopping(true) }}>{stopping ? 'Menghentikan...' : 'Hentikan'}</button>
-                    : <button className="cm-btn-primary" disabled={chosen.length === 0} onClick={run}>
+                    ? <button className="btn-secondary" disabled={stopping} onClick={() => { stopRequested.current = true; setStopping(true) }}>{stopping ? 'Menghentikan...' : 'Hentikan'}</button>
+                    : <button className="btn-primary" disabled={chosen.length === 0} onClick={run}>
                         {chosen.length === 0 ? 'Pasang' : `Pasang di ${chosen.length} node, ${chosenWorkflows} workflow`}
                       </button>}
                 </div>
-                <p role="status" className={hasOutcomes ? 'border-t border-slate-200 bg-slate-50 px-5 py-2 text-sm text-slate-700' : 'sr-only'}>
+                <p role="status" className={hasOutcomes ? 'border-t border-line bg-white px-5 py-2' : 'sr-only'}>
                   {hasOutcomes && `${running ? 'Berjalan' : 'Selesai'}: ${count('done')} workflow berhasil, ${count('failed')} gagal.`}
                 </p>
               </div>
 
-              {visible.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">Tidak ada node yang cocok dengan filter ini.</p>}
-              <ul className="divide-y divide-slate-100">
+              {visible.length === 0 && <Empty text="Tidak ada node yang cocok dengan filter ini." />}
+              <ul className="divide-y divide-line">
                 {visible.map(({ workflow, nodes }) => {
                   const outcome = outcomes[workflow.workflowId]
                   return (
-                    <li key={workflow.workflowId} className="px-5 py-4">
+                    <li key={workflow.workflowId} className="px-5 py-3">
                       <p className="flex flex-wrap items-baseline gap-x-2">
                         {/* Tab baru, supaya pilihan dan hasil di halaman ini tidak hilang. */}
-                        <a className="break-words text-sm font-medium text-slate-900 hover:underline" href={`/mappings/${workflow.workflowId}`} target="_blank" rel="noopener">{workflow.workflowName ?? workflow.workflowId}</a>
-                        {workflow.team && <span className="text-xs text-slate-500">{workflow.team}</span>}
+                        <a className="break-words font-semibold hover:underline" href={`/mappings/${workflow.workflowId}`} target="_blank" rel="noopener">{workflow.workflowName ?? workflow.workflowId}</a>
+                        {workflow.team && <span className="text-xs text-muted">{workflow.team}</span>}
                       </p>
-                      <ul className="mt-1">
+                      <ul className="mt-0.5">
                         {nodes.map((node) => {
                           const key = nodeKey(workflow, node)
                           const installed = node.currentId === credentialId
+                          const broken = isMissing(node)
                           return (
                             <li key={key}>
-                              <label className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 py-1.5 text-sm md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,1fr)]">
+                              <label className="-mx-2 grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 rounded px-2 py-1.5 hover:bg-ground/60 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,14rem)]">
                                 <input type="checkbox" className="mt-0.5 h-4 w-4" checked={installed || selected.has(key)} disabled={running || installed} onChange={(event) => toggle([key], event.target.checked)} />
-                                <span className="break-words text-slate-800">
-                                  {node.nodeName}
-                                  <span className="text-xs text-slate-500">
-                                    {node.subworkflowName && ` · sub-workflow ${node.subworkflowName}`}
-                                    {node.sourceName && ` · asalnya ${node.sourceName}`}
+                                <span className="break-words">
+                                  {node.nodeName}{' '}
+                                  <span className="text-xs text-muted">
+                                    {[node.subworkflowName && `di sub-workflow ${node.subworkflowName}`, node.sourceName && `asalnya ${node.sourceName}`].filter(Boolean).join(', ')}
                                   </span>
                                 </span>
-                                <span className={`col-start-2 break-words text-xs md:col-start-3 md:text-right md:text-sm ${installed ? 'text-emerald-700' : isMissing(node) ? 'text-rose-700' : node.currentId ? 'text-slate-600' : 'text-amber-800'}`}>
-                                  {installed ? 'Terpasang' : !node.currentId ? 'Belum diisi' : isMissing(node) ? `${node.currentName} (hilang)` : node.currentName}
+                                <span className="col-start-2 flex items-start gap-2 text-xs md:col-start-3 md:text-sm">
+                                  <span className="mt-0.5"><Socket kind={broken ? 'broken' : node.currentId ? 'complete' : 'empty'} size={13} /></span>
+                                  <span className="min-w-0 break-words">{installed ? 'Terpasang' : !node.currentId ? 'Belum diisi' : broken ? `${node.currentName} (hilang)` : node.currentName}</span>
                                 </span>
                               </label>
                             </li>
                           )
                         })}
                       </ul>
-                      {outcome && <p className={`mt-1 text-sm ${OUTCOME_STYLE[outcome.kind]}`}>{outcome.text}</p>}
+                      {outcome && <p className={`mt-1 font-semibold ${OUTCOME_STYLE[outcome.kind]}`}>{outcome.text}</p>}
                       {outcome?.issues && outcome.issues.length > 0 && (
-                        <div className="mt-1 text-xs text-amber-800">
+                        <div className="mt-1 text-xs text-warn">
                           {outcome.kind === 'done' && 'Masih ada masalah lain di workflow ini:'}
                           <ul className="list-disc pl-4">{outcome.issues.map((text) => <li key={text}>{text}</li>)}</ul>
                         </div>

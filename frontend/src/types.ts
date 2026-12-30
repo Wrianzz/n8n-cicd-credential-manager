@@ -151,3 +151,19 @@ export type AssignResult = {
   commitSha?: string
   remainingErrors: string[]
 }
+
+export type WorkflowStatus = 'complete' | 'incomplete' | 'broken' | 'unneeded'
+
+export type WorkflowSummary = {
+  workflowId: string
+  workflowName: string | null
+  team: string | null
+  folderPath: string | null
+  status: WorkflowStatus
+  ready: number
+  empty: number
+  missing: number
+  unreadable: boolean
+}
+
+export type Overview = { workflows: WorkflowSummary[]; credentialsAvailable: boolean; checkedAt: string }

@@ -1,5 +1,6 @@
-import { Trash2 } from 'lucide-react'
-import type { NodeRow, NodeStatus } from '../lib/mapping'
+import type { NodeRow } from '../lib/mapping'
+import { Empty } from './Page'
+import { Wire } from './Wire'
 
 type Props = {
   rows: NodeRow[]
@@ -9,28 +10,22 @@ type Props = {
   onSelect: (nodeName: string, credential: { id: string; name: string } | null) => void
 }
 
-const STATUS: Record<NodeStatus, { label: string; className: string }> = {
-  ready: { label: 'Siap', className: 'bg-emerald-50 text-emerald-700' },
-  renamed: { label: 'Nama berubah', className: 'bg-amber-50 text-amber-800' },
-  missing: { label: 'Credential hilang', className: 'bg-rose-50 text-rose-700' },
-  empty: { label: 'Belum diisi', className: 'bg-amber-50 text-amber-800' },
-  disabled: { label: 'Node nonaktif', className: 'bg-slate-100 text-slate-600' },
-  unmappable: { label: 'Tidak bisa diisi', className: 'bg-rose-50 text-rose-700' },
-  orphan: { label: 'Node tidak ada', className: 'bg-rose-50 text-rose-700' }
+const SELECT_BORDER: Partial<Record<NodeRow['status'], string>> = {
+  empty: 'border-dashed border-warn text-warn',
+  missing: 'border-bad',
+  renamed: 'border-warn'
 }
 
-function CredentialCell({ row, note, disabled, onSelect }: { row: NodeRow; note?: string; disabled: boolean; onSelect: Props['onSelect'] }) {
+function CredentialEnd({ row, note, disabled, onSelect }: { row: NodeRow; note?: string; disabled: boolean; onSelect: Props['onSelect'] }) {
   if (row.status === 'unmappable') {
-    return <p className="text-sm text-slate-600">Nama node ini dobel, atau node-nya punya lebih dari satu tipe credential. Perbaiki dulu di n8n.</p>
+    return <p className="flex min-h-14 items-center rounded border border-dashed border-bad px-4 py-2 text-xs">Tidak bisa diisi: nama node ini dobel, atau node-nya punya lebih dari satu tipe credential. Perbaiki dulu di n8n.</p>
   }
 
   if (row.status === 'orphan') {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">{row.entry?.credentialName}. Node ini sudah dihapus atau di-rename di n8n.</p>
-        <button className="cm-btn-secondary" disabled={disabled} onClick={() => onSelect(row.nodeName, null)}>
-          <Trash2 className="h-4 w-4" /> Hapus
-        </button>
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded border border-dashed border-bad px-4 py-2">
+        <span className="min-w-0"><span className="block break-words font-semibold">{row.entry?.credentialName}</span><span className="text-xs text-bad">Node-nya sudah dihapus atau di-rename di n8n</span></span>
+        <button className="link" disabled={disabled} onClick={() => onSelect(row.nodeName, null)}>Hapus</button>
       </div>
     )
   }
@@ -41,53 +36,42 @@ function CredentialCell({ row, note, disabled, onSelect }: { row: NodeRow; note?
   return (
     <div>
       <select
-        className="cm-input"
+        className={`field h-14 pl-4 font-semibold ${SELECT_BORDER[row.status] ?? ''}`}
         aria-label={`Credential untuk ${row.nodeName}`}
         value={selectedId}
         disabled={disabled}
         onChange={(event) => onSelect(row.nodeName, row.candidates.find((item) => item.id === event.target.value) ?? null)}
       >
-        <option value="">Belum diisi</option>
+        <option value="">{row.status === 'disabled' ? 'Belum diisi, node nonaktif' : 'Belum diisi'}</option>
         {selectedId && !isListed && <option value={selectedId}>{row.entry?.credentialName}</option>}
         {row.candidates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
-      {row.status === 'missing' && (
-        <p className="mt-1 text-xs text-rose-700">“{row.entry?.credentialName}” tidak ada di n8n atau tipenya tidak cocok. Pilih penggantinya.</p>
-      )}
+      {row.status === 'missing' && <p className="mt-1 text-xs text-bad">“{row.entry?.credentialName}” tidak ada di n8n atau tipenya tidak cocok. Pilih penggantinya.</p>}
       {row.status === 'renamed' && row.currentName && (
-        <p className="mt-1 text-xs text-amber-800">
+        <p className="mt-1 text-xs text-warn">
           Di file tertulis “{row.entry?.credentialName}”.{' '}
-          <button className="font-medium underline" disabled={disabled} onClick={() => onSelect(row.nodeName, { id: selectedId, name: row.currentName! })}>
-            Perbarui namanya
-          </button>
+          <button className="link" disabled={disabled} onClick={() => onSelect(row.nodeName, { id: selectedId, name: row.currentName! })}>Perbarui namanya</button>
         </p>
       )}
-      {row.status === 'empty' && row.candidates.length === 0 && (
-        <p className="mt-1 text-xs text-slate-500">Tidak ada credential bertipe {row.credentialType} di n8n.</p>
-      )}
-      {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+      {row.status === 'empty' && row.candidates.length === 0 && <p className="mt-1 text-xs text-muted">Tidak ada credential bertipe {row.credentialType} di n8n.</p>}
+      {note && <p className="mt-1 text-xs text-muted">{note}</p>}
     </div>
   )
 }
 
 export function MappingTable({ rows, notes, disabled, onSelect }: Props) {
-  if (rows.length === 0) {
-    return <p className="px-5 py-8 text-center text-sm text-slate-500">Workflow ini tidak punya node yang butuh credential.</p>
-  }
+  if (rows.length === 0) return <Empty text="Workflow ini tidak punya node yang butuh credential." />
 
   return (
-    <ul className="divide-y divide-slate-100">
+    <ul className="space-y-4 px-5 py-5 md:space-y-2.5">
       {rows.map((row) => (
-        <li key={row.nodeName} className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem] md:items-center">
-          <div className="min-w-0">
-            <p className="break-words text-sm font-medium text-slate-900">{row.nodeName}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
-              <span className="font-mono">{row.credentialType}</span>
-              {row.sourceName && <span>· asalnya {row.sourceName}</span>}
-            </p>
+        <li key={row.nodeName} className="grid md:grid-cols-[minmax(0,1fr)_6.5rem_minmax(0,1fr)]">
+          <div className={`flex min-h-14 flex-col justify-center self-start rounded border px-4 py-2 ${row.status === 'orphan' ? 'border-dashed border-bad' : 'border-line bg-ground/60'}`}>
+            <p className="break-words font-semibold">{row.nodeName}</p>
+            <p className="break-words text-xs text-muted">{[row.credentialType, row.sourceName && `asalnya ${row.sourceName}`].filter(Boolean).join(', ')}</p>
           </div>
-          <CredentialCell row={row} note={notes[row.nodeName]} disabled={disabled} onSelect={onSelect} />
-          <span className={`cm-badge justify-self-start md:justify-self-end ${STATUS[row.status].className}`}>{STATUS[row.status].label}</span>
+          <Wire status={row.status} />
+          <CredentialEnd row={row} note={notes[row.nodeName]} disabled={disabled} onSelect={onSelect} />
         </li>
       ))}
     </ul>

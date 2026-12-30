@@ -1,7 +1,6 @@
-import type { AssignableResponse, AssignPayload, AssignResult, AuditLog, BranchInfo, CredentialSuggestion, MapMutationPayload, ValidationResponse, WorkflowMapResponse } from '../types'
+import type { AssignableResponse, AssignPayload, AssignResult, AuditLog, BranchInfo, CredentialSuggestion, MapMutationPayload, Overview, ValidationResponse, WorkflowMapResponse } from '../types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
-let workflowsController: AbortController | null = null
 
 async function parseBody(res: Response) {
   const text = await res.text()
@@ -30,18 +29,7 @@ export const api = {
   me: () => request<{ authenticated: boolean; user: null | { id: string; email: string; name: string } }>('/api/auth/me'),
   login: () => { const returnTo = `${window.location.pathname}${window.location.search}`; window.location.href = `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}` },
   logout: () => { window.location.href = '/api/auth/logout' },
-  dashboard: (refresh = false) => request<any>(`/api/dashboard${refresh ? '?refresh=true' : ''}`),
-  workflows: (q?: string, page = 1, limit = 20, team?: string) => {
-    workflowsController?.abort()
-    const controller = new AbortController()
-    workflowsController = controller
-    return request<any>(`/api/workflows?${new URLSearchParams({ ...(q ? { q } : {}), ...(team ? { team } : {}), page: String(page), limit: String(limit) })}`, { signal: controller.signal })
-      .catch((error) => {
-        if (error?.name === 'AbortError') return new Promise<any>(() => {})
-        throw error
-      })
-  },
-  mappings: (q?: string, page = 1, limit = 20, status = 'all') => request<any>(`/api/mappings?${new URLSearchParams({ ...(q ? { q } : {}), status, page: String(page), limit: String(limit) })}`),
+  overview: (refresh = false) => request<Overview>(`/api/overview${refresh ? '?refresh=true' : ''}`),
   drafts: (status?: string, page = 1, limit = 20) => request<any>(`/api/drafts?${new URLSearchParams({ ...(status ? { status } : {}), page: String(page), limit: String(limit) })}`),
   repository: () => request<any>('/api/repository'),
   listBranches: (q?: string) => request<{ data: BranchInfo[]; pagination: { page: number; limit: number; total: number } }>(`/api/branches${q ? `?q=${encodeURIComponent(q)}` : ''}`),

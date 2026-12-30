@@ -1,41 +1,46 @@
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow-semi-condensed/latin-500.css';
+@import '@fontsource/barlow-semi-condensed/latin-600.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@keyframes cm-spin {
-  to { transform: rotate(360deg); }
-}
-
 @layer base {
-  body { @apply bg-slate-50 text-slate-900 antialiased; }
-  button:disabled { @apply cursor-not-allowed opacity-50; }
+  body { @apply bg-ground text-sm text-ink antialiased; }
+  h1, h2, h3 { @apply font-label font-semibold; }
+  button:disabled { @apply cursor-not-allowed; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-plum-bright; }
+  input[type='checkbox'] { accent-color: #4B1B45; }
 }
 
 @layer components {
-  .cm-card { @apply rounded-2xl border border-slate-200 bg-white shadow-soft; }
-  .cm-input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200; }
-  .cm-btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition; }
-  .cm-btn-primary { @apply cm-btn bg-slate-900 text-white hover:bg-slate-700; }
-  .cm-btn-secondary { @apply cm-btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-100; }
-  .cm-btn-danger { @apply cm-btn bg-rose-600 text-white hover:bg-rose-700; }
-  .cm-badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .panel { @apply rounded-md border border-line bg-white; }
+  .field { @apply w-full rounded border border-[#B9AFBD] bg-white px-3 py-2 text-sm text-ink placeholder:text-muted hover:border-plum disabled:bg-ground disabled:text-muted; }
+  select.field {
+    @apply appearance-none pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234B1B45' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded px-4 py-2 text-sm font-semibold transition-colors; }
+  .btn-primary { @apply btn bg-plum text-white hover:bg-plum-bright disabled:bg-[#B9AFBD]; }
+  .btn-secondary { @apply btn border border-[#B9AFBD] bg-white text-ink hover:border-plum hover:bg-plum-soft disabled:border-line disabled:bg-transparent disabled:text-muted; }
+  .link { @apply font-semibold text-plum underline decoration-plum/30 underline-offset-2 hover:decoration-plum; }
+  .notice { @apply rounded border-l-4 px-4 py-3 text-sm; }
+  .notice-ok { @apply notice border-ok bg-ok-soft; }
+  .notice-warn { @apply notice border-warn bg-warn-soft; }
+  .notice-bad { @apply notice border-bad bg-bad-soft; }
+  .notice-info { @apply notice border-plum bg-plum-soft; }
+}
 
-  .cm-card.p-10.text-center.text-sm.text-slate-500 {
-    @apply flex min-h-40 flex-col items-center justify-center gap-3;
-    color: transparent;
-  }
-  .cm-card.p-10.text-center.text-sm.text-slate-500::before {
-    content: '';
-    width: 28px;
-    height: 28px;
-    border: 3px solid #e2e8f0;
-    border-top-color: #334155;
-    border-radius: 9999px;
-    animation: cm-spin 0.75s linear infinite;
-  }
-  .cm-card.p-10.text-center.text-sm.text-slate-500::after {
-    content: 'Loading';
-    color: #64748b;
-    font-size: 13px;
-  }
+/* Kabel tercolok dari node ke credential, hanya saat pilihan berubah menjadi tersambung. */
+@keyframes plug-in { from { clip-path: inset(-8px 100% -8px 0); } to { clip-path: inset(-8px 0 -8px 0); } }
+@keyframes signal { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.wire-plug { animation: plug-in 220ms ease-out; }
+.wire-signal { animation: signal 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wire-plug, .wire-signal { animation: none; }
 }

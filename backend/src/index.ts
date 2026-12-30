@@ -10,6 +10,7 @@ import { auditService } from './modules/audit/audit.service.js'
 import { registerBranchRoutes } from './modules/branches/branches.routes.js'
 import { registerMapRoutes } from './modules/maps/maps.routes.js'
 import { registerAssignRoutes } from './modules/maps/assign.routes.js'
+import { registerOverviewRoutes } from './modules/maps/overview.routes.js'
 import { registerMappingListRoutes } from './modules/maps/mappings.routes.js'
 import { registerDraftRoutes } from './modules/drafts/drafts.routes.js'
 import { registerWorkflowRoutes } from './modules/workflows/workflows.routes.js'
@@ -53,6 +54,7 @@ await registerRepositoryRoutes(app)
 await registerBranchRoutes(app)
 await registerMapRoutes(app)
 await registerAssignRoutes(app)
+await registerOverviewRoutes(app)
 await registerAuditRoutes(app)
 await auditService.init()
 await app.listen({ port: config.PORT, host: config.HOST })

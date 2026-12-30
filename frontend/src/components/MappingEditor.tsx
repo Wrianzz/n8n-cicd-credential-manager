@@ -1,22 +1,19 @@
-import { ArrowLeft, ExternalLink, History, RefreshCcw, Wand2 } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Wand2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { buildRows, cleanEntries, describeChanges, setCredential, type NodeRow } from '../lib/mapping'
 import type { CredentialEntry, CredentialSuggestion, MapItem, ValidationIssue, ValidationResponse, WorkflowMapResponse } from '../types'
+import { Link } from '../lib/navigation'
 import { MappingTable } from './MappingTable'
+import { ErrorBox, Loading, PageHeader } from './Page'
 import { ReviewDialog, type ReviewGroup } from './ReviewDialog'
 
-type Props = { workflowId: string; onBack: () => void; onHistory: () => void; onDirtyChange: (dirty: boolean) => void }
+type Props = { workflowId: string; onBack: () => void; onDirtyChange: (dirty: boolean) => void }
 type Feedback = { kind: 'success' | 'info' | 'error'; text: string; issues?: ValidationIssue[] }
 /** workflowId -> nodeName -> keterangan */
 type Notes = Record<string, Record<string, string>>
 
-const FEEDBACK_STYLE = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  info: 'border-slate-200 bg-slate-50 text-slate-700',
-  error: 'border-rose-200 bg-rose-50 text-rose-700'
-}
-const WARNING_STYLE = 'mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800'
+const FEEDBACK_STYLE = { success: 'notice-ok', info: 'notice-info', error: 'notice-bad' }
 
 const isFilled = (row: NodeRow) => row.status === 'ready' || row.status === 'renamed'
 const isRequired = (row: NodeRow) => isFilled(row) || row.status === 'empty' || row.status === 'missing'
@@ -32,7 +29,7 @@ function IssueList({ issues }: { issues: ValidationIssue[] }) {
   return <ul className="mt-2 list-disc space-y-1 pl-5">{issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>
 }
 
-export function MappingEditor({ workflowId, onBack, onHistory, onDirtyChange }: Props) {
+export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
   const branchName = `workflow/${workflowId}`
 
   const [data, setData] = useState<WorkflowMapResponse | null>(null)
@@ -207,79 +204,73 @@ export function MappingEditor({ workflowId, onBack, onHistory, onDirtyChange }: 
   const linkedSubworkflows = data?.selectedSubworkflows.filter((item) => item.location === 'own_branch') ?? []
   const canAutofill = Boolean(data?.credentialsAvailable) && filledCount < requiredRows.length
 
+  if (!data) {
+    if (!feedback) return <Loading text="Memuat mapping..." />
+    return <><PageHeader title="Mapping tidak bisa dibuka" description={branchName} /><ErrorBox message={feedback.text} onRetry={reload} /><button className="link" onClick={onBack}>Kembali ke daftar workflow</button></>
+  }
+
+  const attentionCount = requiredRows.length - filledCount
+
   return (
-    <div className="space-y-6">
-      <section className="cm-card p-5">
-        <button className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950" onClick={onBack}>
-          <ArrowLeft className="h-4 w-4" /> Semua mapping
-        </button>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <h2 className="break-words text-xl font-bold text-slate-950">{data?.workflow.workflowName ?? 'Memuat mapping...'}</h2>
-            <p className="break-all font-mono text-xs text-slate-500">{branchName}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button className="cm-btn-secondary" onClick={onHistory}><History className="h-4 w-4" /> Riwayat</button>
-            <button className="cm-btn-secondary" onClick={reload} disabled={loading}><RefreshCcw className="h-4 w-4" /> Muat ulang</button>
-            <button className="cm-btn-secondary" onClick={autofill} disabled={loading || !canAutofill}><Wand2 className="h-4 w-4" /> Isi otomatis</button>
-          </div>
-        </div>
+    <>
+      <button className="mb-3 inline-flex items-center gap-1.5 text-muted hover:text-ink" onClick={onBack}><ArrowLeft aria-hidden className="h-4 w-4" /> Daftar workflow</button>
+      <PageHeader
+        title={data.workflow.workflowName}
+        description={<span className="break-all font-mono text-xs">{branchName}</span>}
+        action={
+          <>
+            <Link to={`/history?workflowId=${workflowId}`} className="btn-secondary">Riwayat</Link>
+            <button className="btn-secondary" onClick={reload} disabled={loading}>Muat ulang</button>
+            <button className="btn-primary" onClick={autofill} disabled={loading || !canAutofill}><Wand2 aria-hidden className="h-4 w-4" /> Isi otomatis</button>
+          </>
+        }
+      />
 
-        {requiredRows.length > 0 && (
-          <div className="mt-5 flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-              <div className="h-full bg-emerald-500 transition-[width]" style={{ width: `${(filledCount / requiredRows.length) * 100}%` }} />
-            </div>
-            <p className="shrink-0 text-sm text-slate-600">{filledCount} dari {requiredRows.length} node siap</p>
-          </div>
-        )}
-
+      <div className="mb-6 space-y-3 empty:hidden">
         {feedback && (
-          <div role={feedback.kind === 'error' ? 'alert' : 'status'} className={`mt-4 rounded-xl border p-3 text-sm ${FEEDBACK_STYLE[feedback.kind]}`}>
+          <div role={feedback.kind === 'error' ? 'alert' : 'status'} className={FEEDBACK_STYLE[feedback.kind]}>
             {feedback.text}
             <IssueList issues={errors} />
           </div>
         )}
-        {warnings.length > 0 && <div className={WARNING_STYLE}>Peringatan, tidak menghalangi commit: <IssueList issues={warnings} /></div>}
-        {data && !data.credentialsAvailable && (
-          <div className={WARNING_STYLE}>Daftar credential dari n8n gagal dimuat, jadi pilihan credential kosong. Cek koneksi dan API key n8n di backend.</div>
-        )}
-        {missingSubworkflows.length > 0 && (
-          <div className={WARNING_STYLE}>Sub-workflow ini dipanggil, tapi tidak ditemukan di repo: {missingSubworkflows.map((item) => item.workflowId).join(', ')}</div>
-        )}
-      </section>
+        {warnings.length > 0 && <div className="notice-warn">Peringatan, tidak menghalangi commit: <IssueList issues={warnings} /></div>}
+        {!data.credentialsAvailable && <div className="notice-warn">Daftar credential dari n8n gagal dimuat, jadi pilihan credential kosong. Cek koneksi dan API key n8n di backend.</div>}
+        {missingSubworkflows.length > 0 && <div className="notice-warn">Sub-workflow ini dipanggil, tapi tidak ditemukan di repo: <span className="break-all font-mono text-xs">{missingSubworkflows.map((item) => item.workflowId).join(', ')}</span></div>}
+      </div>
 
-      {views.map((view) => (
-        <section key={view.map.workflowId} className="cm-card overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h3 className="text-base font-semibold text-slate-950">{view.title}</h3>
-            {view.map.type === 'subworkflow' && <p className="font-mono text-xs text-slate-500">{view.map.workflowId}</p>}
-          </div>
-          <MappingTable
-            rows={view.rows}
-            notes={notes[view.map.workflowId] ?? {}}
-            disabled={loading}
-            onSelect={(nodeName, credential) => select(view, nodeName, credential)}
-          />
-        </section>
-      ))}
+      <div className="space-y-6">
+        {views.map((view) => (
+          <section key={view.map.workflowId} className="panel">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-line px-5 py-3">
+              <h2 className="break-words text-lg">{view.title}</h2>
+              {view.map.type === 'main'
+                ? requiredRows.length > 0 && <p className={attentionCount ? 'text-warn' : 'text-ok'}>{filledCount} dari {requiredRows.length} node siap</p>
+                : <p className="break-all font-mono text-xs text-muted">{view.map.workflowId}</p>}
+            </div>
+            <MappingTable
+              rows={view.rows}
+              notes={notes[view.map.workflowId] ?? {}}
+              disabled={loading}
+              onSelect={(nodeName, credential) => select(view, nodeName, credential)}
+            />
+          </section>
+        ))}
+      </div>
 
       {linkedSubworkflows.length > 0 && (
-        <section className="cm-card overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h3 className="text-base font-semibold text-slate-950">Sub-workflow yang dipanggil</h3>
-            <p className="text-sm text-slate-500">Mapping-nya diatur di halaman masing-masing.</p>
-          </div>
-          <ul className="divide-y divide-slate-100">
+        <section className="mt-8">
+          <h2 className="text-xl">Sub-workflow yang dipanggil</h2>
+          <p className="text-muted">Mapping-nya diatur di halaman masing-masing.</p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {linkedSubworkflows.map((item) => (
               <li key={item.workflowId}>
                 {/* Tab baru, supaya perubahan yang belum di-commit di halaman ini tidak hilang. */}
-                <a href={`/mappings/${item.workflowId}`} target="_blank" rel="noopener" className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50">
+                <a href={`/mappings/${item.workflowId}`} target="_blank" rel="noopener" className="flex h-full items-start justify-between gap-3 rounded-md border border-line px-4 py-3 hover:border-plum hover:bg-white">
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-slate-900">{item.workflowName}</span>
-                    <span className="block truncate font-mono text-xs text-slate-500">{item.workflowId}</span>
+                    <span className="block break-words font-semibold">{item.workflowName}</span>
+                    <span className="block break-all font-mono text-xs text-muted">{item.workflowId}</span>
                   </span>
-                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" aria-label="Buka di tab baru" />
+                  <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-label="Buka di tab baru" />
                 </a>
               </li>
             ))}
@@ -288,11 +279,11 @@ export function MappingEditor({ workflowId, onBack, onHistory, onDirtyChange }: 
       )}
 
       {dirty && (
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-white px-5 py-3 shadow-lg">
-          <p className="text-sm font-medium text-slate-900">{changeCount} perubahan belum di-commit</p>
+        <div className="sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md bg-plum-deep px-5 py-3 text-white md:bottom-4">
+          <p className="font-semibold">{changeCount} perubahan belum di-commit</p>
           <div className="flex gap-2">
-            <button className="cm-btn-secondary" onClick={discard} disabled={loading}>Batalkan</button>
-            <button className="cm-btn-primary" onClick={() => setReviewing(true)} disabled={loading}>Tinjau & commit</button>
+            <button className="btn text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white" onClick={discard} disabled={loading}>Batalkan</button>
+            <button className="btn bg-white text-plum-deep hover:bg-plum-soft focus-visible:outline-white disabled:opacity-60" onClick={() => setReviewing(true)} disabled={loading}>Tinjau & commit</button>
           </div>
         </div>
       )}
@@ -300,6 +291,6 @@ export function MappingEditor({ workflowId, onBack, onHistory, onDirtyChange }: 
       {reviewing && (
         <ReviewDialog branchName={branchName} groups={reviewGroups} unfilled={unfilled} busy={loading} onCancel={() => setReviewing(false)} onConfirm={commit} />
       )}
-    </div>
+    </>
   )
 }
