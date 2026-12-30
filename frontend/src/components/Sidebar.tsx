@@ -5,7 +5,7 @@ const items = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'Workflows', path: '/workflows', icon: GitBranch },
   { label: 'Mappings', path: '/mappings', icon: Boxes },
-  { label: 'Pasang massal', path: '/assign', icon: KeyRound },
+  { label: 'Multi-Mappings', path: '/assign', icon: KeyRound },
   { label: 'Riwayat', path: '/history', icon: History }
 ]
 
