@@ -128,7 +128,7 @@ export function BranchList({ onOpen }: Props) {
               {isCollapsed ? <ChevronRight className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
               {isCollapsed ? <Folder className="h-4 w-4 text-slate-400" /> : <FolderOpen className="h-4 w-4 text-slate-400" />}
               {node.name}
-              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">{workflowCount} workflow</span>
+              <span className="rounded-full bg-panel px-2 py-0.5 text-[11px] text-slate-500 ring-1 ring-slate-200">{workflowCount} workflow</span>
             </button>
           </td>
         </tr>
@@ -203,7 +203,7 @@ export function BranchList({ onOpen }: Props) {
                 <th className="px-5 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-100 bg-panel">
               {folderTree.map((node) => renderFolder(node))}
 
               {!loading && branches.length === 0 && (

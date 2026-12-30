@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { booleanFromString } from '../../utils/env.js'
 import { gitService } from '../git/git.service.js'
 import { credentialsService } from './credentials.service.js'
-import { summarizeWorkflow } from './overview.js'
+import { countCredentialUsage, summarizeWorkflow } from './overview.js'
 import { scanRepository } from './repository-scan.js'
 
 export async function registerOverviewRoutes(app: FastifyInstance) {
@@ -23,6 +23,7 @@ export async function registerOverviewRoutes(app: FastifyInstance) {
           folderPath: branch?.folderPath ?? null
         }
       }),
+      topCredentials: countCredentialUsage(scanned, credentials ?? [], 8),
       credentialsAvailable: credentials !== null,
       checkedAt: new Date().toISOString()
     }

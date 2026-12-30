@@ -16,9 +16,9 @@ export function Loading({ text = 'Memuat...' }: { text?: string }) {
   return (
     <div role="status" className="flex flex-col items-center gap-3 py-20 text-muted">
       <span aria-hidden className="flex w-28 items-center">
-        <span className="h-3 w-3 rounded-full bg-plum" />
-        <span className="h-[3px] flex-1 overflow-hidden bg-line"><span className="wire-signal block h-full w-2/5 bg-plum" /></span>
-        <span className="h-3 w-3 rounded-full border-[3px] border-plum bg-ground" />
+        <span className="h-3 w-3 rounded-full bg-ink" />
+        <span className="h-[3px] flex-1 overflow-hidden bg-line"><span className="wire-signal block h-full w-2/5 bg-ink" /></span>
+        <span className="h-3 w-3 rounded-full border-[3px] border-ink bg-ground" />
       </span>
       {text}
     </div>

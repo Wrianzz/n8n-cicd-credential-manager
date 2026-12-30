@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { N8nNode } from '../src/types.js'
-import { summarizeWorkflow } from '../src/modules/maps/overview.js'
+import { countCredentialUsage, summarizeWorkflow } from '../src/modules/maps/overview.js'
 
 const node = (name: string): N8nNode => ({ name, credentials: { postgres: { id: 'dev' } } })
 const branch = (nodes: N8nNode[], mapped: Record<string, string> = {}) => ({
@@ -28,4 +28,21 @@ test('n8n tidak bisa dihubungi: tidak ada yang dituduh hilang', () => {
 
 test('file yang tidak bisa dibaca dianggap bermasalah', () => {
   assert.deepEqual(statusOf({ ...branch([]), maps: [] }), ['broken', 0, 0, 0])
+})
+
+test('status aktif dibaca dari file, dan null kalau tidak tercatat', () => {
+  const withActive = (active?: unknown) => {
+    const item = branch([])
+    item.maps[0].workflow = [{ nodes: [], active }] as any
+    return summarizeWorkflow(item, credentials).active
+  }
+  assert.deepEqual([withActive(true), withActive(false), withActive(undefined)], [true, false, null])
+})
+
+test('pemakaian credential dihitung per node, tanpa yang hilang atau salah tipe', () => {
+  const usage = countCredentialUsage([
+    branch([node('A'), node('B')], { A: 'c1', B: 'dihapus' }),
+    branch([node('A'), node('B')], { A: 'c1', B: 'c3' })
+  ], credentials, 8)
+  assert.deepEqual(usage.map((item) => [item.name, item.nodes]), [['PG', 2]])
 })

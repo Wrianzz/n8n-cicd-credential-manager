@@ -24,7 +24,7 @@ export function ReviewDialog({ branchName, groups, unfilled, busy, onCancel, onC
     <dialog
       ref={dialog}
       aria-labelledby="review-title"
-      className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-md p-0 text-ink backdrop:bg-plum-deep/60"
+      className="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-md border border-edge bg-panel p-0 text-ink backdrop:bg-black/70"
       onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}
     >
       <div className="flex max-h-[80vh] flex-col">

@@ -195,7 +195,7 @@ export function AssignPage({ onBusyChange }: Props) {
           <CredentialPicker credentials={credentials} selectedId={credentialId} nodeCounts={nodeCountByType} needCounts={needCountByType} disabled={running} onSelect={chooseCredential} />
 
           {!credential && (
-            <div className="rounded-md border-2 border-dashed border-[#B9AFBD] px-6 py-16 text-center text-muted max-lg:hidden">
+            <div className="rounded-md border-2 border-dashed border-edge px-6 py-16 text-center text-muted max-lg:hidden">
               Pilih credential di sebelah kiri. Node yang tipenya cocok akan muncul di sini.
             </div>
           )}
@@ -231,7 +231,7 @@ export function AssignPage({ onBusyChange }: Props) {
               </div>
 
               {/* Menempel di atas, supaya tombol dan progres tetap terlihat di daftar yang panjang. */}
-              <div className="sticky top-0 z-10 border-y border-line bg-plum-soft">
+              <div className="sticky top-0 z-10 border-y border-line bg-raised">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
                   <label className="flex items-center gap-3 font-semibold">
                     <input type="checkbox" className="h-4 w-4" checked={allSelected} disabled={running || selectableKeys.length === 0} onChange={() => toggle(selectableKeys, !allSelected)} />
@@ -243,7 +243,7 @@ export function AssignPage({ onBusyChange }: Props) {
                         {chosen.length === 0 ? 'Pasang' : `Pasang di ${chosen.length} node, ${chosenWorkflows} workflow`}
                       </button>}
                 </div>
-                <p role="status" className={hasOutcomes ? 'border-t border-line bg-white px-5 py-2' : 'sr-only'}>
+                <p role="status" className={hasOutcomes ? 'border-t border-line bg-panel px-5 py-2' : 'sr-only'}>
                   {hasOutcomes && `${running ? 'Berjalan' : 'Selesai'}: ${count('done')} workflow berhasil, ${count('failed')} gagal.`}
                 </p>
               </div>
@@ -266,7 +266,7 @@ export function AssignPage({ onBusyChange }: Props) {
                           const broken = isMissing(node)
                           return (
                             <li key={key}>
-                              <label className="-mx-2 grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 rounded px-2 py-1.5 hover:bg-ground/60 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,14rem)]">
+                              <label className="-mx-2 grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 rounded px-2 py-1.5 hover:bg-raised/60 md:grid-cols-[1rem_minmax(0,1fr)_minmax(0,14rem)]">
                                 <input type="checkbox" className="mt-0.5 h-4 w-4" checked={installed || selected.has(key)} disabled={running || installed} onChange={(event) => toggle([key], event.target.checked)} />
                                 <span className="break-words">
                                   {node.nodeName}{' '}

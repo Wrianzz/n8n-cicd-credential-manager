@@ -265,7 +265,7 @@ export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
             {linkedSubworkflows.map((item) => (
               <li key={item.workflowId}>
                 {/* Tab baru, supaya perubahan yang belum di-commit di halaman ini tidak hilang. */}
-                <a href={`/mappings/${item.workflowId}`} target="_blank" rel="noopener" className="flex h-full items-start justify-between gap-3 rounded-md border border-line px-4 py-3 hover:border-plum hover:bg-white">
+                <a href={`/mappings/${item.workflowId}`} target="_blank" rel="noopener" className="flex h-full items-start justify-between gap-3 rounded-md border border-line px-4 py-3 hover:border-ink hover:bg-raised">
                   <span className="min-w-0">
                     <span className="block break-words font-semibold">{item.workflowName}</span>
                     <span className="block break-all font-mono text-xs text-muted">{item.workflowId}</span>
@@ -279,11 +279,11 @@ export function MappingEditor({ workflowId, onBack, onDirtyChange }: Props) {
       )}
 
       {dirty && (
-        <div className="sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md bg-plum-deep px-5 py-3 text-white md:bottom-4">
+        <div className="sticky bottom-20 z-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md bg-accent px-5 py-3 text-accent-ink md:bottom-4">
           <p className="font-semibold">{changeCount} perubahan belum di-commit</p>
           <div className="flex gap-2">
-            <button className="btn text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white" onClick={discard} disabled={loading}>Batalkan</button>
-            <button className="btn bg-white text-plum-deep hover:bg-plum-soft focus-visible:outline-white disabled:opacity-60" onClick={() => setReviewing(true)} disabled={loading}>Tinjau & commit</button>
+            <button className="btn text-accent-ink hover:bg-black/10 focus-visible:outline-accent-ink" onClick={discard} disabled={loading}>Batalkan</button>
+            <button className="btn bg-accent-ink text-ink hover:bg-raised focus-visible:outline-accent-ink disabled:opacity-60" onClick={() => setReviewing(true)} disabled={loading}>Tinjau & commit</button>
           </div>
         </div>
       )}

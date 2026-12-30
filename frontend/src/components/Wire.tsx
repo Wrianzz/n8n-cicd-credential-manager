@@ -6,10 +6,10 @@ export function Socket({ kind, size = 16 }: { kind: WorkflowStatus | 'empty'; si
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden className="shrink-0">
       {kind === 'complete' && <circle cx="8" cy="8" r="7" className="fill-ok" />}
-      {kind === 'incomplete' && <><circle cx="8" cy="8" r="6" className="fill-white stroke-warn" strokeWidth="2" /><path d="M8 2a6 6 0 0 0 0 12z" className="fill-warn" /></>}
-      {kind === 'empty' && <circle cx="8" cy="8" r="5.75" className="fill-white stroke-warn" strokeWidth="2.5" />}
-      {kind === 'broken' && <><circle cx="8" cy="8" r="7" className="fill-bad" /><path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" className="stroke-white" strokeWidth="2" /></>}
-      {kind === 'unneeded' && <circle cx="8" cy="8" r="3" className="fill-[#B9AFBD]" />}
+      {kind === 'incomplete' && <><circle cx="8" cy="8" r="6" className="fill-panel stroke-warn" strokeWidth="2" /><path d="M8 2a6 6 0 0 0 0 12z" className="fill-warn" /></>}
+      {kind === 'empty' && <circle cx="8" cy="8" r="5.75" className="fill-panel stroke-warn" strokeWidth="2.5" />}
+      {kind === 'broken' && <><circle cx="8" cy="8" r="7" className="fill-bad" /><path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" className="stroke-ground" strokeWidth="2" /></>}
+      {kind === 'unneeded' && <circle cx="8" cy="8" r="3" className="fill-edge" />}
     </svg>
   )
 }
@@ -20,7 +20,7 @@ const LOOK: Record<NodeStatus, WireLook> = {
   renamed: { color: 'bg-warn border-warn', plugged: true, shape: 'full' },
   missing: { color: 'bg-bad border-bad', plugged: false, shape: 'cut' },
   empty: { color: 'bg-warn border-warn', plugged: false, shape: 'stub' },
-  disabled: { color: 'bg-[#B9AFBD] border-[#B9AFBD]', plugged: false, shape: 'stub' },
+  disabled: { color: 'bg-edge border-edge', plugged: false, shape: 'stub' },
   unmappable: { color: 'bg-bad border-bad', plugged: false, shape: 'stub' },
   orphan: { color: 'bg-bad border-bad', plugged: false, shape: 'cut' }
 }
@@ -38,7 +38,7 @@ export function Wire({ status }: { status: NodeStatus }) {
         {shape === 'cut' && <><span className={`${segment} basis-[38%]`} /><span className={`${segment} basis-[38%]`} /></>}
         {shape === 'stub' && <span className={`${segment} basis-[30%]`} />}
       </span>
-      <span className={`h-3 w-3 shrink-0 rounded-full border-[3px] ${border} ${plugged ? background : 'bg-white'}`} />
+      <span className={`h-3 w-3 shrink-0 rounded-full border-[3px] ${border} ${plugged ? background : 'bg-panel'}`} />
     </span>
   )
 }

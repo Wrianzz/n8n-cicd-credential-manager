@@ -22,7 +22,7 @@ export function ChangeValue({ change }: { change: MappingChange }) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
       <span className="break-words text-muted">{change.before ?? 'Belum diisi'}</span>
-      <MoveRight aria-label="menjadi" className="h-4 w-4 shrink-0 text-plum" />
+      <MoveRight aria-label="menjadi" className="h-4 w-4 shrink-0 text-ink" />
       <span className="break-words">{change.after ?? 'Dihapus dari mapping'}</span>
     </span>
   )
@@ -71,11 +71,11 @@ function TimelineItem({ log }: { log: AuditLog }) {
       <time dateTime={log.createdAt} className="tabular-nums text-muted sm:text-right">
         {new Date(log.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
       </time>
-      <span aria-hidden className={`absolute left-0 top-1 h-3 w-3 rounded-full border-[3px] sm:left-[4.75rem] sm:-translate-x-1/2 ${rejected ? 'border-warn bg-ground' : 'border-plum bg-plum'}`} />
+      <span aria-hidden className={`absolute left-0 top-1 h-3 w-3 rounded-full border-[3px] sm:left-[4.75rem] sm:-translate-x-1/2 ${rejected ? 'border-warn bg-ground' : 'border-ink bg-ink'}`} />
       <div className="min-w-0 sm:pl-2">
         <p className="flex flex-wrap items-baseline gap-x-3">
           <Link to={`/mappings/${log.workflowId}`} className="break-words text-base font-semibold hover:underline">{log.workflowName ?? log.workflowId}</Link>
-          {log.metadata?.source && <span className="rounded bg-plum-soft px-2 text-xs text-plum">{log.metadata.source === 'bulk_assign' ? 'Multi-Mappings' : 'Ganti massal'}</span>}
+          {log.metadata?.source && <span className="rounded bg-raised px-2 text-xs text-ink">{log.metadata.source === 'bulk_assign' ? 'Multi-Mappings' : 'Ganti massal'}</span>}
         </p>
         <ChangeLines log={log} />
         <p className="mt-0.5 break-words text-xs text-muted">{log.actorEmail} {log.commitSha && <span className="font-mono">{log.commitSha}</span>}</p>

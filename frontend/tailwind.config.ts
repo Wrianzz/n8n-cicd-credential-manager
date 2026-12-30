@@ -5,15 +5,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        ground: '#ECEAEF',
-        line: '#D8D2DB',
-        ink: '#2A1428',
-        muted: '#6B5E6D',
-        plum: { DEFAULT: '#4B1B45', deep: '#3A1436', bright: '#6A2A62', soft: '#F4ECF2', pale: '#E9B8DF' },
-        // Tiga kondisi sambungan. Selalu dipasangkan dengan bentuk atau teks, tidak hanya warna.
-        ok: { DEFAULT: '#12775A', soft: '#E3F1EC' },
-        warn: { DEFAULT: '#9A5A00', soft: '#F8EEDC' },
-        bad: { DEFAULT: '#BF2B2B', soft: '#F9E6E4' }
+        ground: '#0A0A0A',
+        panel: '#141414',
+        raised: '#212121',
+        line: '#2B2B2B',
+        edge: '#4A4A4A',
+        ink: '#F5F5F5',
+        muted: '#A3A3A3',
+        accent: { DEFAULT: '#FFFFFF', ink: '#0A0A0A' },
+        // Putih berarti beres. Hanya yang perlu ditangani yang berwarna, dan selalu disertai bentuk atau teks.
+        ok: { DEFAULT: '#F5F5F5', soft: '#212121' },
+        warn: { DEFAULT: '#F0B545', soft: '#2A2213' },
+        bad: { DEFAULT: '#F47070', soft: '#2E1818' }
       },
       fontFamily: {
         sans: ['Barlow', 'system-ui', 'sans-serif'],

@@ -50,10 +50,10 @@ function FolderTree({ folders, selected, onSelect, depth = 0 }: { folders: Folde
           <li key={folder.path}>
             <button onClick={() => onSelect(folder.path)} aria-current={active || undefined} aria-expanded={folder.children.length > 0 ? open : undefined}
               style={{ paddingLeft: `${0.5 + depth * 0.9}rem` }}
-              className={`flex w-full items-center gap-1.5 rounded py-1.5 pr-2 text-left ${active ? 'bg-plum font-semibold text-white' : 'hover:bg-white'}`}>
+              className={`flex w-full items-center gap-1.5 rounded py-1.5 pr-2 text-left ${active ? 'bg-accent font-semibold text-accent-ink' : 'hover:bg-raised'}`}>
               <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''} ${folder.children.length ? '' : 'invisible'}`} />
               <span className="min-w-0 flex-1 break-words">{folder.name}</span>
-              <span className={`text-xs ${active ? 'text-white/80' : 'text-muted'}`}>{folder.count}</span>
+              <span className={`text-xs ${active ? 'text-accent-ink/70' : 'text-muted'}`}>{folder.count}</span>
             </button>
             {open && folder.children.length > 0 && <FolderTree folders={folder.children} selected={selected} onSelect={onSelect} depth={depth + 1} />}
           </li>
@@ -75,7 +75,7 @@ function WorkflowRow({ workflow, showFolder }: { workflow: WorkflowSummary; show
   ]
   return (
     <li>
-      <Link to={`/mappings/${workflow.workflowId}`} className="grid gap-x-6 gap-y-1.5 px-5 py-3 hover:bg-plum-soft sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-center">
+      <Link to={`/mappings/${workflow.workflowId}`} className="grid gap-x-6 gap-y-1.5 px-5 py-3 hover:bg-raised sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-center">
         <span className="min-w-0">
           <span className="block break-words font-semibold">{nameOf(workflow)}</span>
           <span className="flex flex-wrap gap-x-3 text-xs text-muted">{showFolder && <span className="break-words">{folderOf(workflow).split('/').join(' / ')}</span>}<span className="font-mono text-[0.75rem]">{workflow.workflowId}</span></span>
@@ -132,8 +132,8 @@ export function WorkflowsPage({ path }: { path: string }) {
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label="Tim dan folder" className="max-lg:hidden">
           <button onClick={() => update({ team: '' })} aria-current={!filters.team || undefined}
-            className={`mb-1 flex w-full items-center justify-between rounded px-3 py-1.5 text-left ${filters.team ? 'hover:bg-white' : 'bg-plum font-semibold text-white'}`}>
-            Semua tim <span className={`text-xs ${filters.team ? 'text-muted' : 'text-white/80'}`}>{data.workflows.length}</span>
+            className={`mb-1 flex w-full items-center justify-between rounded px-3 py-1.5 text-left ${filters.team ? 'hover:bg-raised' : 'bg-accent font-semibold text-accent-ink'}`}>
+            Semua tim <span className={`text-xs ${filters.team ? 'text-muted' : 'text-accent-ink/70'}`}>{data.workflows.length}</span>
           </button>
           <FolderTree folders={folders} selected={filters.team} onSelect={(team) => update({ team })} />
         </nav>
@@ -151,7 +151,7 @@ export function WorkflowsPage({ path }: { path: string }) {
           <div className="flex gap-x-5 overflow-x-auto border-b border-line px-5">
             {tabs.map((tab) => (
               <button key={tab.value} aria-pressed={filters.status === tab.value} onClick={() => update({ status: tab.value })}
-                className={`shrink-0 whitespace-nowrap border-b-[3px] py-2.5 focus-visible:outline-offset-[-2px] ${filters.status === tab.value ? 'border-plum font-semibold' : 'border-transparent text-muted hover:text-ink'}`}>
+                className={`shrink-0 whitespace-nowrap border-b-[3px] py-2.5 focus-visible:outline-offset-[-2px] ${filters.status === tab.value ? 'border-ink font-semibold' : 'border-transparent text-muted hover:text-ink'}`}>
                 {tab.label} {tab.count}
               </button>
             ))}

@@ -164,6 +164,9 @@ export type WorkflowSummary = {
   empty: number
   missing: number
   unreadable: boolean
+  active: boolean | null
 }
 
-export type Overview = { workflows: WorkflowSummary[]; credentialsAvailable: boolean; checkedAt: string }
+export type CredentialCount = { credentialId: string; name: string; type: string; nodes: number }
+
+export type Overview = { workflows: WorkflowSummary[]; topCredentials: CredentialCount[]; credentialsAvailable: boolean; checkedAt: string }

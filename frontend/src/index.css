@@ -9,31 +9,33 @@
 @tailwind utilities;
 
 @layer base {
+  :root { color-scheme: dark; }
   body { @apply bg-ground text-sm text-ink antialiased; }
   h1, h2, h3 { @apply font-label font-semibold; }
   button:disabled { @apply cursor-not-allowed; }
-  :focus-visible { @apply outline outline-2 outline-offset-2 outline-plum-bright; }
-  input[type='checkbox'] { accent-color: #4B1B45; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-accent; }
+  input[type='checkbox'] { accent-color: #ffffff; }
+  option { @apply bg-panel text-ink; }
 }
 
 @layer components {
-  .panel { @apply rounded-md border border-line bg-white; }
-  .field { @apply w-full rounded border border-[#B9AFBD] bg-white px-3 py-2 text-sm text-ink placeholder:text-muted hover:border-plum disabled:bg-ground disabled:text-muted; }
+  .panel { @apply rounded-md border border-line bg-panel; }
+  .field { @apply w-full rounded border border-edge bg-ground px-3 py-2 text-sm text-ink placeholder:text-muted hover:border-muted disabled:border-line disabled:text-muted; }
   select.field {
     @apply appearance-none pr-10;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234B1B45' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23A3A3A3' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
   }
   .btn { @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded px-4 py-2 text-sm font-semibold transition-colors; }
-  .btn-primary { @apply btn bg-plum text-white hover:bg-plum-bright disabled:bg-[#B9AFBD]; }
-  .btn-secondary { @apply btn border border-[#B9AFBD] bg-white text-ink hover:border-plum hover:bg-plum-soft disabled:border-line disabled:bg-transparent disabled:text-muted; }
-  .link { @apply font-semibold text-plum underline decoration-plum/30 underline-offset-2 hover:decoration-plum; }
+  .btn-primary { @apply btn bg-accent text-accent-ink hover:bg-[#D4D4D4] disabled:bg-raised disabled:text-muted; }
+  .btn-secondary { @apply btn border border-edge bg-transparent text-ink hover:border-muted hover:bg-raised disabled:border-line disabled:bg-transparent disabled:text-muted; }
+  .link { @apply font-semibold text-ink underline decoration-muted underline-offset-2 hover:decoration-ink; }
   .notice { @apply rounded border-l-4 px-4 py-3 text-sm; }
   .notice-ok { @apply notice border-ok bg-ok-soft; }
   .notice-warn { @apply notice border-warn bg-warn-soft; }
   .notice-bad { @apply notice border-bad bg-bad-soft; }
-  .notice-info { @apply notice border-plum bg-plum-soft; }
+  .notice-info { @apply notice border-muted bg-raised; }
 }
 
 /* Kabel tercolok dari node ke credential, hanya saat pilihan berubah menjadi tersambung. */

@@ -37,7 +37,7 @@ export function CredentialPicker({ credentials, selectedId, nodeCounts, needCoun
               {matches.filter((item) => item.type === type).map((item) => (
                 <li key={item.id}>
                   <button aria-pressed={item.id === selectedId} disabled={disabled} onClick={() => onSelect(item.id)}
-                    className={`w-full break-words rounded px-3 py-1.5 text-left ${item.id === selectedId ? 'bg-plum font-semibold text-white' : 'hover:bg-white disabled:text-muted'}`}>
+                    className={`w-full break-words rounded px-3 py-1.5 text-left ${item.id === selectedId ? 'bg-accent font-semibold text-accent-ink' : 'hover:bg-raised disabled:text-muted'}`}>
                     {item.name}
                   </button>
                 </li>
